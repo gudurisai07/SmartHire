@@ -16,6 +16,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -62,9 +64,13 @@ public class AiController {
         if(c.getResumePath()==null)throw new IllegalArgumentException("Upload a PDF resume first");
         try(PDDocument doc=Loader.loadPDF(fileStorage.read(c.getResumePath()))){
             String text=new PDFTextStripper().getText(doc);
-            JsonNode result=ai.matchResumeWithJob(text,j.getDescription());
+            JsonNode result=ai.matchResumeWithJob(text,jobMatchContext(j));
+            JsonNode score=result.path("overallMatchPercentage");
+            if(!score.isIntegralNumber()||score.asInt()<0||score.asInt()>100)
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "The AI provider returned an invalid job-match percentage. Please try again.");
             JobMatch match=new JobMatch();match.setCandidate(c);match.setJob(j);
-            if(result.path("overallMatchPercentage").isNumber()) match.setMatchScore(result.path("overallMatchPercentage").asInt());
+            match.setMatchScore(score.asInt());
             match.setMatchingSkills(asText(result.path("matchingSkills")));
             match.setMissingSkills(asText(result.path("missingSkills")));
             match.setRecommendations(asText(result.path("recommendations")));
@@ -140,6 +146,16 @@ public class AiController {
         try(PDDocument document=Loader.loadPDF(fileStorage.read(candidate.getResumePath()))){
             return new PDFTextStripper().getText(document);
         }
+    }
+    private String jobMatchContext(Job job) {
+        return "Title: " + valueOrUnavailable(job.getTitle())
+                + "\nRequired skills: " + valueOrUnavailable(job.getRequiredSkills())
+                + "\nQualifications: " + valueOrUnavailable(job.getQualification())
+                + "\nExperience: " + valueOrUnavailable(job.getExperience())
+                + "\nDescription: " + valueOrUnavailable(job.getDescription());
+    }
+    private String valueOrUnavailable(String value) {
+        return value == null || value.isBlank() ? "Not specified" : value;
     }
     private String asText(JsonNode node){return node==null||node.isMissingNode()||node.isNull()?"":node.isTextual()?node.asText():node.toString();}
     private String firstText(JsonNode result,String... keys) {

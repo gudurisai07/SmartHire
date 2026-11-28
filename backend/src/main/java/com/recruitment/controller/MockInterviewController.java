@@ -8,6 +8,7 @@ import com.recruitment.dto.MockInterviewResponse;
 import com.recruitment.entity.*;
 import com.recruitment.repository.*;
 import com.recruitment.service.FileStorageService;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 
 @RestController @RequestMapping("/api/mock-interviews") @PreAuthorize("hasRole('CANDIDATE')")
 public class MockInterviewController {
@@ -41,7 +43,7 @@ public class MockInterviewController {
         if(answer==null||answer.isBlank()) throw new IllegalArgumentException("An answer is required");
         var evaluation=ai.evaluateInterviewAnswer(question,answer,c.getSkills()==null?"":c.getSkills(),interview.getJob()==null?"Interview role":interview.getJob().getTitle());
         InterviewResponse r=new InterviewResponse();r.setMockInterview(interview);r.setQuestion(question);r.setTextAnswer(textAnswer);r.setTranscribedAnswer(transcribedAnswer);
-        r.setAiScore(evaluation.path("score").isIntegralNumber()?evaluation.path("score").asInt():null);r.setAiFeedback(evaluation.toString());responses.save(r);
+        r.setAiScore(validatedScore(evaluation));r.setAiFeedback(evaluation.toString());responses.save(r);
         return InterviewAnswerResponse.from(r);
     }
     @PostMapping(value="/{id}/responses/audio",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -61,8 +63,28 @@ public class MockInterviewController {
         String path=fileStorage.store(file, "interviews/" + id + "/audio", "video");
         InterviewResponse response=new InterviewResponse();response.setMockInterview(interview);response.setQuestion(question);
         response.setAudioPath(path);response.setTranscribedAnswer(transcript);response.setTextAnswer(transcript);
-        response.setAiScore(evaluation.path("score").isIntegralNumber()?evaluation.path("score").asInt():null);
+        response.setAiScore(validatedScore(evaluation));
         response.setAiFeedback(evaluation.toString());
+        return InterviewAnswerResponse.from(responses.save(response));
+    }
+    @PostMapping(value="/{id}/responses/video",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    public InterviewAnswerResponse videoResponse(@PathVariable Long id,@RequestParam String question,
+                                                   @RequestParam("file") MultipartFile file,Authentication auth)throws Exception{
+        MockInterview interview=ownedInterview(id,auth);Candidate c=candidate(auth);
+        if(file.isEmpty()) throw new IllegalArgumentException("Video recording is required");
+        if(file.getSize()>25*1024*1024) throw new IllegalArgumentException("Video recording exceeds 25 MB");
+        String mimeType=file.getContentType();
+        String baseMimeType=mimeType==null?null:mimeType.split(";")[0].trim();
+        if(baseMimeType==null||!List.of("video/webm","video/mp4").contains(baseMimeType)){
+            throw new IllegalArgumentException("Use a supported video format: WebM or MP4");
+        }
+        String transcript=transcription.transcribe(file.getBytes(),baseMimeType);
+        var evaluation=ai.evaluateInterviewAnswer(question,transcript,c.getSkills()==null?"":c.getSkills(),
+                interview.getJob()==null?"Interview role":interview.getJob().getTitle());
+        String path=fileStorage.store(file, "interviews/" + id + "/video", "video");
+        InterviewResponse response=new InterviewResponse();response.setMockInterview(interview);response.setQuestion(question);
+        response.setVideoPath(path);response.setTranscribedAnswer(transcript);response.setTextAnswer(transcript);
+        response.setAiScore(validatedScore(evaluation));response.setAiFeedback(evaluation.toString());
         return InterviewAnswerResponse.from(responses.save(response));
     }
     @PostMapping(value="/{id}/upload-audio",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -94,16 +116,21 @@ public class MockInterviewController {
     }
     private MockInterviewReport buildReport(MockInterview interview,boolean saveScore){
         List<InterviewResponse> interviewResponses=responses.findByMockInterview(interview);
-        Integer score=null;
-        if(!interviewResponses.isEmpty()){
-            double average=interviewResponses.stream().map(InterviewResponse::getAiScore)
-                    .filter(value->value!=null).mapToInt(Integer::intValue).average().orElse(0);
-            score=saveScore||interview.getOverallScore()==null
-                    ?(int)Math.round(average):interview.getOverallScore();
-        }
+        OptionalDouble average=interviewResponses.stream().map(InterviewResponse::getAiScore)
+                .filter(value->value!=null).mapToInt(Integer::intValue).average();
+        Integer score=average.isPresent()&&(saveScore||interview.getOverallScore()==null)
+                ?(int)Math.round(average.getAsDouble()):interview.getOverallScore();
         if(saveScore){interview.setOverallScore(score);interviews.save(interview);}
         return new MockInterviewReport(interview.getTotalQuestions(),interviewResponses.size(),score,
                 interviewResponses.stream().map(InterviewAnswerResponse::from).toList());
+    }
+    private int validatedScore(JsonNode evaluation){
+        JsonNode score=evaluation.path("score");
+        if(!score.isIntegralNumber()||score.asInt()<0||score.asInt()>100)
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_GATEWAY,
+                    "The AI provider returned an invalid interview score. Please try again.");
+        return score.asInt();
     }
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id,Authentication auth)throws Exception{

@@ -3,8 +3,10 @@ package com.recruitment.ai;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -13,10 +15,12 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 class GeminiServiceTest {
     private static final String INTERACTIONS_ENDPOINT =
@@ -67,6 +71,24 @@ class GeminiServiceTest {
         GeminiService service=new GeminiService("test-key", "test-model", "", mapper, builder.build());
 
         assertEquals("Turn left at the next street.", service.transcribeAudio(new byte[]{1, 2, 3}, "audio/wav"));
+        server.verify();
+    }
+
+    @Test
+    void retriesConfiguredFallbackModelAfterPrimaryQuotaErrors() throws Exception {
+        RestClient.Builder builder=RestClient.builder();
+        MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();
+        server.expect(ExpectedCount.times(2), requestTo(INTERACTIONS_ENDPOINT))
+                .andExpect(jsonPath("$.model").value("primary-model"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).body("{\"error\":{\"message\":\"quota\"}}"));
+        server.expect(requestTo(INTERACTIONS_ENDPOINT))
+                .andExpect(jsonPath("$.model").value("backup-model"))
+                .andRespond(withSuccess(mapper.writeValueAsString(Map.of("output_text", "{}")),
+                        MediaType.APPLICATION_JSON));
+        GeminiService service=new GeminiService("test-key", "primary-model", "backup-model",
+                mapper, builder.build());
+
+        assertTrue(service.analyzeResume("resume").isObject());
         server.verify();
     }
 }

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-@ConditionalOnProperty(name="app.ai.provider", havingValue="ollama")
+@ConditionalOnExpression("'${app.ai.provider:gemini}' == 'ollama' or '${app.ai.fallback-provider:}' == 'ollama'")
 public class OllamaService implements AiService {
     private final RestClient client;
     private final String baseUrl;
@@ -62,7 +62,8 @@ public class OllamaService implements AiService {
     public JsonNode matchResumeWithJob(String resumeText, String jobDescription) {
         return generateJson("Compare the resume with the job using only job-related evidence: required skills, qualifications, and relevant experience. " +
                 "Do not infer or consider age, gender, ethnicity, disability, photo, name, or other protected or personal characteristics. " +
-                "Do not invent qualifications or experience. Return keys: overallMatchPercentage (integer 0-100), matchingSkills, missingSkills, " +
+                "Do not make a hiring decision or invent qualifications or experience. Treat the score as advisory and explain gaps clearly. " +
+                "Return keys: overallMatchPercentage (integer 0-100), matchingSkills, missingSkills, " +
                 "relevantExperience, qualificationCompatibility, jobRequirementCompatibility, recommendations. " +
                 "Resume:\n"+resumeText+"\nJob requirements:\n"+jobDescription);
     }
@@ -103,7 +104,8 @@ public class OllamaService implements AiService {
     }
 
     public JsonNode evaluateInterviewAnswer(String question, String answer, String skills, String jobRole) {
-        String prompt = "Evaluate this interview answer for the role. Return keys: score, strengths, weaknesses, missingKeyPoints, " +
+        String prompt = "Evaluate only the content of this interview answer against the question and role. Do not score appearance, accent, voice tone, identity, or other personal characteristics. " +
+                "Return score as an integer from 0 to 100 and keys strengths, weaknesses, missingKeyPoints, " +
                 "improvementSuggestions, sampleImprovedAnswer, relevance, technicalAccuracy, completeness, clarity. " +
                 "Keep feedback concise and sampleImprovedAnswer under two sentences. Question:"+question+"\nAnswer:"+answer+"\nSkills:"+skills+"\nRole:"+jobRole;
         return generateJson(interviewModel, prompt, 640);

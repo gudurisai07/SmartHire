@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Base64;
 
 @Service
-@ConditionalOnProperty(name="app.ai.provider", havingValue="gemini", matchIfMissing=true)
+@ConditionalOnExpression("'${app.ai.provider:gemini}' == 'gemini' or '${app.ai.fallback-provider:}' == 'gemini'")
 public class GeminiService implements AiService {
     private static final String INTERACTIONS_ENDPOINT =
             "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -100,7 +100,10 @@ public class GeminiService implements AiService {
                 resumeAnalysisSchema());
     }
     @Override public JsonNode matchResumeWithJob(String resumeText,String jobDescription) {
-        return generateJson("Compare the real resume with the real job description and produce keys: overallMatchPercentage, matchingSkills, missingSkills, relevantExperience, qualificationCompatibility, jobRequirementCompatibility, recommendations. Resume:\n"+resumeText+"\nJob:\n"+jobDescription,
+        return generateJson("Compare the resume with the job using explicit job-related evidence only: skills, qualifications, and relevant experience. " +
+                "Do not infer personal characteristics or make a hiring decision. Treat the percentage as advisory, explain gaps clearly, and never invent evidence. " +
+                "Return overallMatchPercentage as an integer from 0 to 100 and keys matchingSkills, missingSkills, relevantExperience, " +
+                "qualificationCompatibility, jobRequirementCompatibility, recommendations. Resume:\n"+resumeText+"\nJob requirements:\n"+jobDescription,
                 resumeJobMatchSchema());
     }
     @Override public JsonNode screenApplicantWithJob(String resumeText, String jobDescription) {
@@ -125,7 +128,9 @@ public class GeminiService implements AiService {
                 latexResumeSchema());
     }
     @Override public JsonNode evaluateInterviewAnswer(String question,String answer,String skills,String jobRole) {
-        return generateJson("Evaluate this actual answer. Return keys: score, strengths, weaknesses, missingKeyPoints, improvementSuggestions, sampleImprovedAnswer, relevance, technicalAccuracy, completeness, clarity. Question:"+question+"\nAnswer:"+answer+"\nSkills:"+skills+"\nRole:"+jobRole,
+        return generateJson("Evaluate only the content of this actual interview answer against the question and role. Do not score appearance, accent, voice tone, identity, or other personal characteristics. " +
+                "Return score as an integer from 0 to 100 and keys strengths, weaknesses, missingKeyPoints, improvementSuggestions, sampleImprovedAnswer, " +
+                "relevance, technicalAccuracy, completeness, clarity. Question:"+question+"\nAnswer:"+answer+"\nSkills:"+skills+"\nRole:"+jobRole,
                 interviewAnswerEvaluationSchema());
     }
 
@@ -266,7 +271,7 @@ public class GeminiService implements AiService {
                         }
                         continue;
                     }
-                    if (status == 503 && modelIndex + 1 < models.size()) {
+                    if ((status == 429 || status == 503) && modelIndex + 1 < models.size()) {
                         break;
                     }
                     throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { api, API_URL } from './api';
+import { api, authorizedFetch, endSession } from './api';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { createResumeDocx, parseLatexResume, printResumePdf } from './resumeExport';
 
@@ -121,7 +121,7 @@ function RecruiterProfilePage() {
     if (!profile.photoPath) { setPhotoUrl(''); return; }
     let active = true;
     let objectUrl = '';
-    fetch(`${API_URL}/api/recruiters/photo`, { headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` } })
+    authorizedFetch('/api/recruiters/photo')
       .then(photoResponse)
       .then(blob => { if (!blob) { if (active) setPhotoUrl(''); return; } objectUrl = URL.createObjectURL(blob); if (active) setPhotoUrl(objectUrl); })
       .catch(() => { if (active) setPhotoUrl(''); });
@@ -162,8 +162,7 @@ function RecruiterProfilePage() {
   }
 
   function logout() {
-    localStorage.clear();
-    window.location.href = '/';
+    endSession();
   }
 
   return <main className="dashboard recruiter-layout">
@@ -361,7 +360,7 @@ function Dashboard({ role }) {
       api(`/api/analytics/${role.toLowerCase()}`).catch(()=>({}))
     ]).then(([a,b])=>{setItems(Array.isArray(a)?a:[]);setStats(b);});
   },[role]);
-  const logout=()=>{localStorage.clear();window.location.href='/';};
+  const logout=()=>{endSession();};
   return <main className="dashboard">
     <aside><strong>SmartHire</strong><nav>
       <span>Dashboard</span>{role==='CANDIDATE'&&<><Link to="/candidate/jobs">Jobs</Link><Link to="/candidate/profile">Profile</Link></>}
@@ -438,6 +437,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [recordingBlob, setRecordingBlob] = useState(null);
   const [recordingUrl, setRecordingUrl] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [questionSpeaking, setQuestionSpeaking] = useState(false);
   const mediaRecorderRef = useRef(null);
   const mediaChunksRef = useRef([]);
   const mediaStreamRef = useRef(null);
@@ -470,6 +470,18 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     if (previewRef.current && mediaStream) previewRef.current.srcObject = mediaStream;
   }, [mediaStream]);
   useEffect(() => {
+    if (!mockInterview || mockReport || mockConfig.interviewType === 'TEXT' || !mockQuestions[mockIndex]) return undefined;
+    if (!('speechSynthesis' in window)) return undefined;
+    const utterance = new SpeechSynthesisUtterance(mockQuestions[mockIndex].question);
+    utterance.lang = navigator.language || 'en-US';
+    utterance.onstart = () => setQuestionSpeaking(true);
+    utterance.onend = () => setQuestionSpeaking(false);
+    utterance.onerror = () => setQuestionSpeaking(false);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+    return () => window.speechSynthesis.cancel();
+  }, [mockInterview?.id, mockReport, mockConfig.interviewType, mockQuestions, mockIndex]);
+  useEffect(() => {
     if (!recordingBlob) { setRecordingUrl(''); return undefined; }
     const url = URL.createObjectURL(recordingBlob);
     setRecordingUrl(url);
@@ -477,6 +489,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   }, [recordingBlob]);
   useEffect(() => () => {
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    window.speechSynthesis?.cancel();
   }, []);
   useEffect(() => {
     Promise.all([
@@ -502,9 +515,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     let active = true;
     let objectUrl;
     setProfilePhotoUrl('');
-    fetch(`${API_URL}/api/candidates/photo`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
-    })
+    authorizedFetch('/api/candidates/photo')
       .then(photoResponse)
       .then((blob) => {
         if (!blob) {
@@ -531,7 +542,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     };
   }, [profile?.photoPath]);
 
-  const logout = () => { localStorage.clear(); window.location.href = '/'; };
+  const logout = () => { endSession(); };
   const jobOptions = [...jobs].sort((a,b)=>new Date(b.createdAt || 0)-new Date(a.createdAt || 0)).map((job) => <option value={job.id} key={job.id}>{job.title} · {job.companyName || 'Company'}{job.location ? ` · ${job.location}` : ''}</option>);
   const visibleJobs = jobs.filter((job) => `${job.title} ${job.location || ''} ${job.requiredSkills || ''}`
     .toLowerCase().includes(search.toLowerCase()));
@@ -760,6 +771,18 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop();
   }
 
+  function speakCurrentQuestion() {
+    const question = mockQuestions[mockIndex]?.question;
+    if (!question || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(question);
+    utterance.lang = navigator.language || 'en-US';
+    utterance.onstart = () => setQuestionSpeaking(true);
+    utterance.onend = () => setQuestionSpeaking(false);
+    utterance.onerror = () => setQuestionSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  }
+
   async function submitMockAnswer(event) {
     event.preventDefault(); setBusy(true);
     const currentQuestion = mockQuestions[mockIndex];
@@ -767,20 +790,20 @@ function CandidateWorkspace({ initialView = 'overview' }) {
       if (isRecording) throw new Error('Stop the recording before submitting your answer.');
       if (mockConfig.interviewType !== 'TEXT' && !recordingBlob) throw new Error('Record and review your answer before submitting it.');
       let response;
-      if (mockConfig.interviewType === 'AUDIO') {
+      if (mockConfig.interviewType !== 'TEXT') {
+        const mediaKind = mockConfig.interviewType === 'VIDEO' ? 'video' : 'audio';
+        const fallbackType = mediaKind === 'video' ? 'video/webm' : 'audio/webm';
+        const contentType = recordingBlob.type || fallbackType;
+        const baseType = contentType.split(';')[0];
+        const extension = baseType.endsWith('/mp4') ? 'mp4' : baseType.endsWith('/ogg') ? 'ogg' : 'webm';
         const data = new FormData();
-        data.append('file', new File([recordingBlob], 'answer.webm', { type: recordingBlob.type || 'audio/webm' }));
+        data.append('file', new File([recordingBlob], `answer.${extension}`, { type: contentType }));
         const params = new URLSearchParams({ question: currentQuestion.question });
-        response = await api(`/api/mock-interviews/${mockInterview.id}/responses/audio?${params}`, { method: 'POST', body: data });
+        response = await api(`/api/mock-interviews/${mockInterview.id}/responses/${mediaKind}?${params}`, { method: 'POST', body: data });
       } else {
         if (!mockAnswer.trim()) throw new Error('Write your answer before submitting.');
         const params = new URLSearchParams({ question: currentQuestion.question, textAnswer: mockAnswer });
         response = await api(`/api/mock-interviews/${mockInterview.id}/responses?${params}`, { method: 'POST' });
-        if (mockConfig.interviewType === 'VIDEO') {
-          const data = new FormData();
-          data.append('file', new File([recordingBlob], 'answer.webm', { type: recordingBlob.type || 'video/webm' }));
-          await api(`/api/mock-interviews/${mockInterview.id}/upload-video?responseId=${response.id}`, { method: 'POST', body: data });
-        }
       }
       setMockFeedback(JSON.parse(response.aiFeedback));
       setLastTranscript(response.transcribedAnswer || '');
@@ -834,9 +857,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
   async function openResume() {
     try {
-      const response = await fetch(`${API_URL}/api/candidates/resume`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
-      });
+      const response = await authorizedFetch('/api/candidates/resume');
       if (!response.ok) {
         let message = `Could not open the uploaded resume (${response.status}).`;
         try {
@@ -851,9 +872,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
   async function downloadApplicationResume(application) {
     try {
-      const response = await fetch(`${API_URL}/api/applications/${application.id}/resume`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
-      });
+      const response = await authorizedFetch(`/api/applications/${application.id}/resume`);
       if (!response.ok) throw new Error('Could not download this resume.');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a'); link.href = url; link.download = `${application.candidateName}-resume.pdf`; link.click();
@@ -998,7 +1017,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
         </section>}
 
         {view === 'matching' && <section className="panel">
-          <div className="section-heading"><div><p className="eyebrow">PERSONALIZED FOR YOU</p><h2>Find your best-fit role</h2><p className="muted-copy">Compare your resume with a role and see where you stand.</p></div></div>
+          <div className="section-heading"><div><p className="eyebrow">PERSONALIZED FOR YOU</p><h2>Find your best-fit role</h2><p className="muted-copy">Compare your resume with the role's listed skills, qualifications, and experience. AI match scores are advisory; check the cited strengths and gaps yourself.</p></div></div>
           <p className="muted-copy">Showing active company openings available right now, sorted by most recently posted.</p>
           <form className="inline-form" onSubmit={findMatch}><select required value={selectedJobId} onChange={e=>setSelectedJobId(e.target.value)}><option value="">Select a company role</option>{jobOptions}</select><button className="primary-button compact-button" disabled={busy || !profile?.resumePath || !jobs.length}>{busy ? 'Matching…' : 'Find my match'}</button></form>
           <div className="match-company-list">{jobs.slice(0,6).map(job=><article key={job.id}><div><strong>{job.title}</strong><span>{job.companyName || 'Company'}{job.location ? ` · ${job.location}` : ''}</span></div><small>{job.createdAt ? `Posted ${new Date(job.createdAt).toLocaleDateString()}` : job.employmentType || 'Open role'}</small></article>)}</div>
@@ -1043,37 +1062,41 @@ function CandidateWorkspace({ initialView = 'overview' }) {
         </section>}
 
         {view === 'mock' && <section className="panel">
-          <h2>AI mock interview</h2><p className="muted-copy">Practice with text, audio, or video answers. Audio is transcribed locally; video answers use a transcript you type.</p>
+          <h2>AI mock interview</h2><p className="muted-copy">Practice with AI-generated questions in text, audio, or video mode. Recorded answers are transcribed and evaluated for answer content.</p>
           {!mockInterview && <form className="tool-form" onSubmit={startMockInterview}>
             <label>Job<select required value={mockConfig.jobId} onChange={e=>setMockConfig({...mockConfig,jobId:e.target.value})}><option value="">Select a job</option>{jobOptions}</select></label>
             <label>Category<select value={mockConfig.category} onChange={e=>setMockConfig({...mockConfig,category:e.target.value})}><option>Mixed</option><option>Technical</option><option>HR</option><option>Behavioral</option></select></label>
             <label>Difficulty<select value={mockConfig.difficulty} onChange={e=>setMockConfig({...mockConfig,difficulty:e.target.value})}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
             <label>Interview mode<select value={mockConfig.interviewType} onChange={e=>setMockConfig({...mockConfig,interviewType:e.target.value})}><option value="TEXT">Text</option><option value="AUDIO">Audio</option><option value="VIDEO">Video</option></select></label>
             <label>Questions<select value={mockConfig.totalQuestions} onChange={e=>setMockConfig({...mockConfig,totalQuestions:Number(e.target.value)})}><option value="5">5</option><option value="10">10</option></select></label>
-            {mockConfig.interviewType !== 'TEXT' && <label className="recording-consent"><input type="checkbox" checked={recordingConsent} onChange={e=>setRecordingConsent(e.target.checked)} /> I consent to record and process my {mockConfig.interviewType.toLowerCase()} answers on this computer.</label>}
+            {mockConfig.interviewType !== 'TEXT' && <label className="recording-consent"><input type="checkbox" checked={recordingConsent} onChange={e=>setRecordingConsent(e.target.checked)} /> I agree to record my answers and have them transcribed and evaluated by the configured AI provider(s).</label>}
             <button className="primary-button compact-button" disabled={busy}>{busy ? 'Preparing…' : 'Start interview'}</button>
           </form>}
-          {!mockInterview && busy && <p className="muted-copy" role="status">Generating questions locally can take about a minute. Keep this page open.</p>}
-          {!mockInterview && mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Audio will be transcribed locally. The first transcription may take longer while the speech model loads.</p>}
-          {!mockInterview && mockConfig.interviewType === 'VIDEO' && <p className="muted-copy">Video mode requires browser camera and microphone access. You will type a transcript for local AI evaluation.</p>}
+          {!mockInterview && busy && <p className="muted-copy" role="status">Preparing personalized AI questions. This can take a little while; keep this page open.</p>}
+          {!mockInterview && mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Questions are read aloud by your browser, and your recorded answers are transcribed locally. The first transcription may take longer while the speech model loads.</p>}
+          {!mockInterview && mockConfig.interviewType === 'VIDEO' && <p className="muted-copy">Video mode requires camera and microphone access. Speech is transcribed from the recording for AI feedback.</p>}
           {mockInterview && !mockReport && mockQuestions[mockIndex] && <>
             <p className="muted-copy">Question {mockIndex + 1} of {mockQuestions.length}</p>
             <h3 className="mock-question">{mockQuestions[mockIndex].question}</h3>
+            {mockConfig.interviewType !== 'TEXT' && <div className="recording-controls">
+              <span aria-live="polite">{questionSpeaking ? 'Reading question aloud…' : 'speechSynthesis' in window ? 'You can replay the spoken question.' : 'Browser speech playback is unavailable; read the displayed question.'}</span>
+              {'speechSynthesis' in window && <button className="secondary-button compact-button" type="button" disabled={busy || isRecording} onClick={speakCurrentQuestion}>Read question aloud</button>}
+            </div>}
             {mockConfig.interviewType === 'VIDEO' && <video className="camera-preview" ref={previewRef} autoPlay muted playsInline />}
             {mockConfig.interviewType !== 'TEXT' && <div className="recording-controls">
-              {!isRecording ? <button className="secondary-button compact-button" onClick={startAnswerRecording} disabled={busy}>Start recording</button> : <button className="secondary-button compact-button" onClick={stopAnswerRecording}>Stop recording</button>}
+              {!isRecording ? <button className="secondary-button compact-button" onClick={startAnswerRecording} disabled={busy || questionSpeaking}>Start recording</button> : <button className="secondary-button compact-button" onClick={stopAnswerRecording}>Stop recording</button>}
               <span>{isRecording ? 'Recording…' : recordingBlob ? 'Recording ready to review' : 'Not recording'}</span>
             </div>}
             {recordingUrl && (mockConfig.interviewType === 'VIDEO' ? <video className="recording-review" controls src={recordingUrl} /> : <audio className="recording-review" controls src={recordingUrl} />)}
             <form onSubmit={submitMockAnswer}>
-              {mockConfig.interviewType !== 'AUDIO' && <textarea className="answer-box" required rows="6" placeholder={mockConfig.interviewType === 'VIDEO' ? 'Write a transcript or summary of your spoken answer for evaluation…' : 'Write your answer here…'} value={mockAnswer} onChange={e=>setMockAnswer(e.target.value)} />}
-              {mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Your recorded answer will be transcribed locally before evaluation.</p>}
+              {mockConfig.interviewType === 'TEXT' && <textarea className="answer-box" required rows="6" placeholder="Write your answer here…" value={mockAnswer} onChange={e=>setMockAnswer(e.target.value)} />}
+              {mockConfig.interviewType !== 'TEXT' && <p className="muted-copy">Your recording will be transcribed before AI evaluates the answer content and gives improvement suggestions.</p>}
               <button className="primary-button compact-button" disabled={busy || isRecording}>{busy ? 'Evaluating…' : 'Submit answer'}</button>
             </form>
             {lastTranscript && <p className="transcript-copy"><strong>Audio transcript:</strong> {lastTranscript}</p>}
             {mockFeedback && <details className="feedback-details"><summary>Feedback on your previous answer</summary><JsonResult data={mockFeedback} /></details>}
           </>}
-          {mockReport && <><h3>Interview complete · Score {mockReport.overallScore ?? '—'}/100</h3><JsonResult data={mockReport} /><button className="secondary-button compact-button" onClick={()=>{setMockInterview(null);setMockReport(null);setMockFeedback(null);setLastTranscript('');setRecordingBlob(null);}}>Start another interview</button></>}
+          {mockReport && <><h3>Interview complete · Score {mockReport.overallScore ?? '—'}%</h3><p className="muted-copy">The score is an average of answer-content scores. Review each answer's strengths and suggestions below; this is practice feedback, not a hiring decision.</p><JsonResult data={mockReport} /><button className="secondary-button compact-button" onClick={()=>{setMockInterview(null);setMockReport(null);setMockFeedback(null);setLastTranscript('');setRecordingBlob(null);}}>Start another interview</button></>}
         </section>}
 
         {view === 'history' && <section className="panel"><h2>Mock interview history</h2>
@@ -1501,9 +1524,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
 
   async function downloadApplicantResume(application) {
     try {
-      const response = await fetch(`${API_URL}/api/applications/${application.id}/resume`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
-      });
+      const response = await authorizedFetch(`/api/applications/${application.id}/resume`);
       if (!response.ok) throw new Error('Could not download this resume.');
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a'); link.href = url; link.download = `${application.candidateName}-resume.pdf`; link.click();
@@ -1516,9 +1537,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
     setSelectedApplicantPhotoUrl('');
     if (!application.candidatePhotoAttached) return;
     try {
-      const response = await fetch(`${API_URL}/api/applications/${application.id}/candidate-photo`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
-      });
+      const response = await authorizedFetch(`/api/applications/${application.id}/candidate-photo`);
       if (!response.ok) throw new Error('Could not load the candidate photo.');
       setSelectedApplicantPhotoUrl(URL.createObjectURL(await response.blob()));
     } catch (e) { setError(e.message); }
@@ -1645,10 +1664,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
     finally { setScheduling(false); }
   }
 
-  const logout = () => {
-    localStorage.clear();
-    window.location.href = '/';
-  };
+  const logout = () => { endSession(); };
   const screeningByApplicationId = new Map(screeningResults.map((result) => [result.applicationId, result]));
   const rankedApplications = screeningResults.length
     ? [...applications].sort((a, b) => {

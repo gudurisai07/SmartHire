@@ -46,7 +46,7 @@ public class LocalTranscriptionService {
 
     public String transcribe(byte[] audio, String mimeType) {
         if (audio.length == 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Audio recording is empty.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Recording is empty.");
         }
         if (!Files.isRegularFile(script)) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -141,7 +141,9 @@ public class LocalTranscriptionService {
             case "audio/wav" -> ".wav";
             case "audio/mpeg" -> ".mp3";
             case "audio/mp4" -> ".mp4";
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported audio format.");
+            case "video/webm" -> ".webm";
+            case "video/mp4" -> ".mp4";
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported recording format.");
         };
     }
 

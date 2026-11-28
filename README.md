@@ -126,6 +126,7 @@ Unreadable or empty resumes are marked for manual review. Interview scheduling r
 ## 🔐 Security
 
 - JWT-based authentication for secure login and API access.
+- The database user ID/email remain stable across logins; each login receives a new JWT with a unique `jti`. Access tokens expire after seven days by default and refresh automatically while the HttpOnly refresh session remains valid (30 days, rotated on use). Keep `JWT_SECRET` stable across backend restarts or existing tokens will be rejected.
 - Role-based authorization for Candidates, Recruiters, and Admins.
 - Protected APIs based on user roles.
 - Secure password handling.
@@ -171,15 +172,18 @@ Resumes, profile photos, and interview audio/video bytes are stored in Cloudinar
 
 ### Render backend
 
-Create a Render Blueprint from the repository root using [render.yaml](./render.yaml). It configures the Docker service, health check, Cloudinary storage, and prompts for the Supabase, Cloudinary, CORS, and Ollama settings. Render generates `JWT_SECRET` automatically. The same settings can be entered manually when creating a Docker Web Service with `backend/Dockerfile` and `backend` as the Docker build context.
+Create a Render Blueprint from the repository root using [render.yaml](./render.yaml). It configures the Docker service, health check, Cloudinary storage, AI provider failover, and prompts for the Supabase, Cloudinary, CORS, and Ollama settings. Render generates `JWT_SECRET` automatically. The same settings can be entered manually when creating a Docker Web Service with `backend/Dockerfile` and `backend` as the Docker build context.
 
 - `JWT_SECRET`: a unique, random secret (at least 32 bytes); do not use the development default.
 - `CORS_ALLOWED_ORIGINS`: comma-separated, exact trusted frontend origins (no trailing slash). Include the Vercel origin and local origins only when using the deployed backend from local development.
 - `OLLAMA_BASE_URL`: for Ollama Cloud, use `https://ollama.com`. The backend calls its `/api/chat` endpoint.
 - `OLLAMA_API_KEY`: your Ollama Cloud API key. Keep it secret; the backend sends it as a bearer token.
 - `OLLAMA_MODEL` and `OLLAMA_INTERVIEW_MODEL`: both default to `deepseek-v4.1-flash:cloud`, a cloud model listed by Ollama. Confirm its availability and current pricing in the [Ollama model catalog](https://ollama.com/library/deepseek-v4.1-flash) before using it.
+- `AI_PROVIDER`: primary AI provider (`gemini` or `ollama`); defaults to Gemini.
+- `AI_FALLBACK_PROVIDER`: optional second provider (`gemini` or `ollama`). Render uses Ollama as a fallback when Gemini is unavailable; local development leaves this unset. A fallback is used only after provider errors, not to average scores. When enabled, resume and interview text may be sent to either configured provider, so review their data-handling terms and configure both API credentials deliberately.
+- `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_FALLBACK_MODELS`: Gemini credentials and model selection. The configured fallback model is tried after Gemini quota or availability errors.
 
-Render supplies `PORT` automatically. The Docker image includes Python and the speech dependencies for audio transcription; the transcription model is downloaded when first used. Set optional mail settings (`MAIL_ENABLED`, `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`) only if email notifications are required.
+Render supplies `PORT` automatically. The Docker image includes Python and the speech dependencies for audio/video transcription; the transcription model is downloaded when first used. Mock interviews use browser text-to-speech to read questions aloud, and answer scores evaluate transcript content rather than appearance or voice characteristics. Set optional mail settings (`MAIL_ENABLED`, `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`) only if email notifications are required.
 
 ### Vercel frontend
 
