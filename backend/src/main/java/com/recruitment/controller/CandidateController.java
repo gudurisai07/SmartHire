@@ -90,9 +90,19 @@ public class CandidateController {
     @GetMapping("/resume")
     public ResponseEntity<byte[]> downloadResume(Authentication authentication) throws Exception {
         Candidate c=current(authentication);
-        if (c.getResumePath()==null) return ResponseEntity.notFound().build();
-        byte[] bytes=fileStorage.read(c.getResumePath());
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(bytes);
+        if (c.getResumePath()==null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No resume is saved to this profile.");
+        }
+        try {
+            byte[] bytes=fileStorage.read(c.getResumePath());
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(bytes);
+        } catch (FileNotFoundException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "The saved resume file could not be found. Upload the PDF again.", exception);
+        } catch (IOException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "File storage could not load the saved resume. Check Cloudinary settings and retry.", exception);
+        }
     }
 
     @PostMapping(value="/photo", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -132,7 +142,8 @@ public class CandidateController {
             candidates.save(candidate);
             return ResponseEntity.notFound().build();
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Cloudinary could not load this photo. Upload it again and retry.");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Could not load the saved profile photo. Check the file-storage settings or upload it again.", exception);
         }
     }
 }

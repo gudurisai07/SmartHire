@@ -519,7 +519,12 @@ function CandidateWorkspace({ initialView = 'overview' }) {
         if (active) setProfilePhotoUrl(objectUrl);
         else URL.revokeObjectURL(objectUrl);
       })
-      .catch(() => { if (active) setProfilePhotoUrl(''); });
+      .catch((e) => {
+        if (active) {
+          setProfilePhotoUrl('');
+          showError(e.message);
+        }
+      });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -832,7 +837,14 @@ function CandidateWorkspace({ initialView = 'overview' }) {
       const response = await fetch(`${API_URL}/api/candidates/resume`, {
         headers: { Authorization: `Bearer ${localStorage.getItem('smarthire_token')}` }
       });
-      if (!response.ok) throw new Error('Could not open the uploaded resume.');
+      if (!response.ok) {
+        let message = `Could not open the uploaded resume (${response.status}).`;
+        try {
+          const body = await response.json();
+          message = body.detail || body.message || body.error || message;
+        } catch {}
+        throw new Error(message);
+      }
       window.open(URL.createObjectURL(await response.blob()), '_blank', 'noopener');
     } catch (e) { showError(e.message); }
   }

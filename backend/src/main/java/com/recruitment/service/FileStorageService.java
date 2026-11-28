@@ -113,8 +113,14 @@ public class FileStorageService {
             URLConnection connection = URI.create(urlBuilder.generate(asset.publicId())).toURL().openConnection();
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(30_000);
-            if (connection instanceof HttpURLConnection httpConnection && httpConnection.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) {
-                throw new FileNotFoundException("Cloudinary asset was not found");
+            if (connection instanceof HttpURLConnection httpConnection) {
+                int status = httpConnection.getResponseCode();
+                if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                    throw new FileNotFoundException("Cloudinary asset was not found");
+                }
+                if (status < HttpURLConnection.HTTP_OK || status >= HttpURLConnection.HTTP_MULT_CHOICE) {
+                    throw new IOException("Cloudinary returned HTTP " + status);
+                }
             }
             try (var input = connection.getInputStream(); var output = new ByteArrayOutputStream()) {
                 input.transferTo(output);

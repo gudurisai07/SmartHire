@@ -167,7 +167,7 @@ Create a Cloudinary account and set these Render environment variables. Files ar
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
 
-Resumes, profile photos, and interview audio/video are stored in Cloudinary. Keep the Cloudinary API secret only in Render's environment settings.
+Resumes, profile photos, and interview audio/video bytes are stored in Cloudinary. The database stores each user's Cloudinary file reference and resume filename; it does not store the file bytes. Candidate profiles are associated with the authenticated user's email/account, and each candidate has one current resume: uploading another PDF replaces that profile's current resume. Keep the Cloudinary API secret only in Render's environment settings. After adding or changing the Cloudinary variables in Render, redeploy the backend and upload the files again if the existing records point to files that are no longer available.
 
 ### Render backend
 
