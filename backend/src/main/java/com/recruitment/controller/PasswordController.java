@@ -46,7 +46,8 @@ public class PasswordController {
         AuthResponse response = new AuthResponse(jwt.generateToken(user), user.getId(),
                 user.getName(), user.getEmail(), user.getRole());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshSessions.cookie(session).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredLegacyCookie().toString(),
+                        refreshSessions.cookie(session).toString())
                 .body(response);
     }
 

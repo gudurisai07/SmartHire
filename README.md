@@ -187,11 +187,9 @@ Render supplies `PORT` automatically. The Docker image includes Python and the s
 
 ### Vercel frontend
 
-Import the repository into Vercel and set the project **Root Directory** to `frontend`. Add this build-time environment variable:
+Import the repository into Vercel and set the project **Root Directory** to `frontend`. `frontend/vercel.json` proxies the authentication and password-change endpoints through Vercel so browsers can use the HttpOnly refresh cookie without relying on third-party-cookie access. Other API calls go directly to Render, avoiding an extra proxy hop for large interview recordings. Update the rewrite destinations if the Render service URL changes.
 
-- `VITE_API_URL`: the public Render backend URL, for example `https://your-api.onrender.com`.
-
-The included `frontend/vercel.json` sends client-side routes back to the React app entry point. Ensure the exact production origin is in Render's `CORS_ALLOWED_ORIGINS`, then redeploy the backend. The Render Blueprint includes `https://smart-hire-khaki-theta.vercel.app` and local development origins.
+For local development, set `VITE_API_URL` to the backend URL when it is not running at `http://localhost:8081`; Vite proxies `/api/*` through the local frontend origin. The Vercel rewrite also keeps client-side routes available. Ensure the exact production origin is in Render's `CORS_ALLOWED_ORIGINS`, then redeploy the backend. The Render Blueprint includes `https://smart-hire-khaki-theta.vercel.app` and local development origins.
 
 ## 📧 Gmail Configuration
 

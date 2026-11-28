@@ -2,9 +2,17 @@
 // shell examples. Browsers treat that as a malformed fetch URL, so normalize
 // the configured base once and share it with callers that perform file calls.
 const defaultApiHost = typeof window === 'undefined' ? 'localhost' : window.location.hostname;
-export const API_URL = (import.meta.env.VITE_API_URL || `http://${defaultApiHost}:8081`)
+const isVercelApp = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+const defaultApiUrl = isVercelApp ? 'https://smarthire-yldp.onrender.com' : `http://${defaultApiHost}:8081`;
+export const API_URL = (import.meta.env.VITE_API_URL || defaultApiUrl)
   .replaceAll('\\', '')
   .replace(/\/$/, '');
+
+function apiRequestUrl(path) {
+  const usesSameOriginProxy = import.meta.env.DEV
+    || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password'));
+  return `${usesSameOriginProxy ? '' : API_URL}${path}`;
+}
 
 let refreshInFlight = null;
 
@@ -28,13 +36,13 @@ async function fetchWithNetworkRetry(path, options, token) {
   }
   const request = { ...options, headers, credentials: 'include' };
   try {
-    return await fetch(`${API_URL}${path}`, request);
+    return await fetch(apiRequestUrl(path), request);
   } catch (error) {
     const method = (options.method || 'GET').toUpperCase();
     if (error instanceof TypeError && (method === 'GET' || method === 'HEAD')) {
       await new Promise((resolve) => window.setTimeout(resolve, 1200));
       try {
-        return await fetch(`${API_URL}${path}`, request);
+        return await fetch(apiRequestUrl(path), request);
       } catch (retryError) {
         error = retryError;
       }
@@ -52,7 +60,7 @@ async function fetchWithNetworkRetry(path, options, token) {
 async function refreshAccessToken() {
   if (!refreshInFlight) {
     const refreshRequest = (async () => {
-      const response = await fetch(`${API_URL}/api/auth/refresh`, {
+      const response = await fetch(apiRequestUrl('/api/auth/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
