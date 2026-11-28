@@ -1081,7 +1081,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <button className="primary-button compact-button" disabled={busy || (mockConfig.interviewType !== 'TEXT' && !recordingConsent)}>{busy ? 'Preparing…' : 'Start interview'}</button>
           </form>}
           {!mockInterview && busy && <p className="muted-copy" role="status">Preparing personalized AI questions. This can take a little while; keep this page open.</p>}
-          {!mockInterview && mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Questions are read aloud by your browser, and your recorded answers are transcribed locally. The first transcription may take longer while the speech model loads.</p>}
+          {!mockInterview && mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Questions are read aloud by your browser. Recorded answers use local speech transcription, with the configured Gemini provider as a fallback if local transcription is unavailable.</p>}
           {!mockInterview && mockConfig.interviewType === 'VIDEO' && <p className="muted-copy">Video mode requires camera and microphone access. Speech is transcribed from the recording for AI feedback.</p>}
           {mockInterview && !mockReport && mockQuestions[mockIndex] && <>
             <p className="muted-copy">Question {mockIndex + 1} of {mockQuestions.length}</p>

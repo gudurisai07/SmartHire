@@ -7,14 +7,14 @@ from faster_whisper import WhisperModel
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--audio", required=True)
-    parser.add_argument("--model", default="tiny.en")
-    parser.add_argument("--language", default="en")
+    parser.add_argument("--model", default="tiny")
+    parser.add_argument("--language", default="")
     args = parser.parse_args()
 
     model = WhisperModel(args.model, device="cpu", compute_type="int8")
     segments, _ = model.transcribe(
         args.audio,
-        language=args.language,
+        language=args.language or None,
         beam_size=1,
         vad_filter=True,
         condition_on_previous_text=False,

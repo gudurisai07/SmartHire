@@ -183,7 +183,7 @@ Create a Render Blueprint from the repository root using [render.yaml](./render.
 - `AI_FALLBACK_PROVIDER`: optional second provider (`gemini` or `ollama`). Render uses Ollama as a fallback when Gemini is unavailable; local development leaves this unset. A fallback is used only after provider errors, not to average scores. When enabled, resume and interview text may be sent to either configured provider, so review their data-handling terms and configure both API credentials deliberately.
 - `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_FALLBACK_MODELS`: Gemini credentials and model selection. The configured fallback model is tried after Gemini quota or availability errors.
 
-Render supplies `PORT` automatically. The Docker image includes Python and the speech dependencies for audio/video transcription; the transcription model is downloaded when first used. Mock interviews use browser text-to-speech to read questions aloud, and answer scores evaluate transcript content rather than appearance or voice characteristics. Set optional mail settings (`MAIL_ENABLED`, `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`) only if email notifications are required.
+Render supplies `PORT` automatically. The Docker image includes Python and the speech dependencies for audio/video transcription; the transcription model is downloaded when first used. Audio answers fall back to the configured Gemini provider if local transcription fails. Mock interviews use browser text-to-speech to read questions aloud, and answer scores evaluate transcript content rather than appearance or voice characteristics. Set optional mail settings (`MAIL_ENABLED`, `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`) only if email notifications are required.
 
 ### Vercel frontend
 
@@ -208,10 +208,11 @@ Open a terminal in the backend directory:
 
 ```bash
 cd backend
+python -m pip install -r requirements-speech.txt
 mvn spring-boot:run
 ```
 
-Make sure MySQL and Ollama are running and the required application settings are configured.
+The backend uses the `python` command on your PATH for local speech transcription, with a multilingual model and automatic language detection by default. Set `SPEECH_PYTHON_LAUNCHER` and `SPEECH_PYTHON_VERSION` only if you need to select a different interpreter. Make sure MySQL and Ollama are running and the required application settings are configured.
 
 ### 2. Start the Frontend
 

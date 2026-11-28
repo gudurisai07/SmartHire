@@ -79,7 +79,7 @@ public class LocalTranscriptionService {
                         .start();
             } catch (IOException e) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Could not start Python. Install Python 3.10 and the local speech dependencies.", e);
+                        "Could not start Python. Install Python and run 'python -m pip install -r requirements-speech.txt' from the backend directory.", e);
             }
 
             boolean completed;
@@ -102,7 +102,7 @@ public class LocalTranscriptionService {
                 String detail = output.lines().filter(line -> !line.isBlank()).reduce((first, last) -> last).orElse("");
                 if (output.contains("No module named 'faster_whisper'")) {
                     throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                            "Install local speech support with: py -3.10 -m pip install -r requirements-speech.txt");
+                            "Install local speech support with: python -m pip install -r requirements-speech.txt");
                 }
                 logger.warn("Local transcription process exited with {}: {}", process.exitValue(), detail);
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,

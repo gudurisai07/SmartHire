@@ -2,7 +2,7 @@ package com.recruitment.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.recruitment.ai.AiService;
-import com.recruitment.ai.LocalTranscriptionService;
+import com.recruitment.ai.InterviewTranscriptionService;
 import com.recruitment.dto.InterviewAnswerResponse;
 import com.recruitment.entity.Candidate;
 import com.recruitment.entity.InterviewResponse;
@@ -34,7 +34,7 @@ class MockInterviewControllerTest {
     private final CandidateRepository candidates = mock(CandidateRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final AiService ai = mock(AiService.class);
-    private final LocalTranscriptionService transcription = mock(LocalTranscriptionService.class);
+    private final InterviewTranscriptionService transcription = mock(InterviewTranscriptionService.class);
     private final FileStorageService fileStorage = mock(FileStorageService.class);
     private final MockInterviewController controller = new MockInterviewController(
             interviews, responses, candidates, users, mock(JobRepository.class),
