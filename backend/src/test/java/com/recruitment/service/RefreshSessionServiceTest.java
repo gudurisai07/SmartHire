@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -73,6 +74,17 @@ class RefreshSessionServiceTest {
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> service.rotate(oldToken));
         verify(sessions, never()).save(any(RefreshSession.class));
+    }
+
+    @Test
+    void partitionsSecureCrossSiteRefreshCookiesAndTheirRemovalCookie() {
+        RefreshSessionService crossSiteService = new RefreshSessionService(sessions, 30_000, true, "None");
+        RefreshSessionService.IssuedSession issued = crossSiteService.issue(user);
+
+        assertTrue(crossSiteService.cookie(issued).toString().contains("; Partitioned"));
+        assertTrue(crossSiteService.expiredCookie().toString().contains("; Partitioned"));
+        org.junit.jupiter.api.Assertions.assertFalse(
+                crossSiteService.expiredLegacyCookie().toString().contains("; Partitioned"));
     }
 
     private static String hash(String token) throws Exception {

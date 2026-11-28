@@ -10,6 +10,7 @@ import com.recruitment.repository.UserRepository;
 import com.recruitment.security.JwtService;
 import com.recruitment.service.RefreshSessionService;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,13 +36,15 @@ class AuthControllerRecruiterRegistrationTest {
         when(refreshSessions.issue(any(User.class))).thenAnswer(invocation ->
                 new RefreshSessionService.IssuedSession(invocation.getArgument(0), "refresh", Instant.now().plusSeconds(60)));
         when(refreshSessions.cookie(any())).thenReturn(ResponseCookie.from("refresh", "refresh").build());
+        when(refreshSessions.expiredLegacyCookie()).thenReturn(ResponseCookie.from("refresh", "").maxAge(0).build());
 
-        controller.register(new RegisterRequest("HR Manager", "hr@example.com", "password",
+        var response = controller.register(new RegisterRequest("HR Manager", "hr@example.com", "password",
                 Role.RECRUITER, "  Example Company  "));
 
         var savedRecruiter = org.mockito.ArgumentCaptor.forClass(Recruiter.class);
         verify(recruiters).save(savedRecruiter.capture());
         assertEquals("Example Company", savedRecruiter.getValue().getCompanyName());
+        assertEquals(2, response.getHeaders().get(HttpHeaders.SET_COOKIE).size());
     }
 
     @Test

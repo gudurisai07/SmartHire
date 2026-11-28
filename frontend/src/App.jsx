@@ -404,6 +404,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeFileName, setResumeFileName] = useState('');
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+  const [profilePhotoError, setProfilePhotoError] = useState('');
   const photoInputRef = useRef(null);
   const [applyJob, setApplyJob] = useState(null);
   const [applyMethod, setApplyMethod] = useState('WITH_RESUME');
@@ -510,30 +511,36 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   useEffect(() => {
     if (!profile?.photoPath) {
       setProfilePhotoUrl('');
+      setProfilePhotoError('');
       return undefined;
     }
     let active = true;
     let objectUrl;
     setProfilePhotoUrl('');
+    setProfilePhotoError('');
     authorizedFetch('/api/candidates/photo')
       .then(photoResponse)
       .then((blob) => {
         if (!blob) {
           if (active) {
             setProfilePhotoUrl('');
+            setProfilePhotoError('');
             setProfile((current) => current ? { ...current, photoPath: null } : current);
             setProfileForm((current) => ({ ...current, photoPath: null }));
           }
           return;
         }
         objectUrl = URL.createObjectURL(blob);
-        if (active) setProfilePhotoUrl(objectUrl);
+        if (active) {
+          setProfilePhotoUrl(objectUrl);
+          setProfilePhotoError('');
+        }
         else URL.revokeObjectURL(objectUrl);
       })
       .catch((e) => {
         if (active) {
           setProfilePhotoUrl('');
-          showError(e.message);
+          setProfilePhotoError(e.message);
         }
       });
     return () => {
@@ -695,7 +702,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   }
 
   async function startMockInterview(event) {
-    event.preventDefault(); setBusy(true);
+    event.preventDefault(); setBusy(true); setError('');
     let stream = null;
     try {
       if (mockConfig.interviewType !== 'TEXT') {
@@ -969,6 +976,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
               <input ref={photoInputRef} className="profile-photo-input" type="file" accept="image/jpeg,image/png" aria-label="Upload profile photo" onChange={uploadPhoto} />
             </div>
           </div>
+          {profilePhotoError && <p className="form-error" role="alert">{profilePhotoError} Your profile photo problem will not block other workspace tools; upload it again from this section.</p>}
           <div className="form-grid">
             <label>Full name<input required value={profileForm.name || ''} onChange={e=>setProfileForm({...profileForm,name:e.target.value})} /></label>
             <label>Email<input value={profileForm.email || ''} disabled /></label>
@@ -1070,7 +1078,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <label>Interview mode<select value={mockConfig.interviewType} onChange={e=>setMockConfig({...mockConfig,interviewType:e.target.value})}><option value="TEXT">Text</option><option value="AUDIO">Audio</option><option value="VIDEO">Video</option></select></label>
             <label>Questions<select value={mockConfig.totalQuestions} onChange={e=>setMockConfig({...mockConfig,totalQuestions:Number(e.target.value)})}><option value="5">5</option><option value="10">10</option></select></label>
             {mockConfig.interviewType !== 'TEXT' && <label className="recording-consent"><input type="checkbox" checked={recordingConsent} onChange={e=>setRecordingConsent(e.target.checked)} /> I agree to record my answers and have them transcribed and evaluated by the configured AI provider(s).</label>}
-            <button className="primary-button compact-button" disabled={busy}>{busy ? 'Preparing…' : 'Start interview'}</button>
+            <button className="primary-button compact-button" disabled={busy || (mockConfig.interviewType !== 'TEXT' && !recordingConsent)}>{busy ? 'Preparing…' : 'Start interview'}</button>
           </form>}
           {!mockInterview && busy && <p className="muted-copy" role="status">Preparing personalized AI questions. This can take a little while; keep this page open.</p>}
           {!mockInterview && mockConfig.interviewType === 'AUDIO' && <p className="muted-copy">Questions are read aloud by your browser, and your recorded answers are transcribed locally. The first transcription may take longer while the speech model loads.</p>}

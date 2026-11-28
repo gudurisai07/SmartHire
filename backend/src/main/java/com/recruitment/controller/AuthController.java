@@ -78,7 +78,8 @@ public class AuthController {
             @CookieValue(value = RefreshSessionService.COOKIE_NAME, required = false) String refreshToken) {
         refreshSessions.revoke(refreshToken);
         return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredCookie().toString())
+                .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredLegacyCookie().toString(),
+                        refreshSessions.expiredCookie().toString())
                 .build();
     }
 
@@ -86,7 +87,8 @@ public class AuthController {
         AuthResponse response = new AuthResponse(jwt.generateToken(user), user.getId(),
                 user.getName(), user.getEmail(), user.getRole());
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, refreshSessions.cookie(session).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredLegacyCookie().toString(),
+                        refreshSessions.cookie(session).toString())
                 .body(response);
     }
 }

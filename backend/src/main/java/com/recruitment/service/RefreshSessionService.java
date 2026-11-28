@@ -88,22 +88,30 @@ public class RefreshSessionService {
     }
 
     public ResponseCookie cookie(IssuedSession session) {
-        return ResponseCookie.from(COOKIE_NAME, session.refreshToken())
-                .httpOnly(true)
-                .secure(cookieSecure)
-                .sameSite(cookieSameSite)
-                .path("/api/auth")
-                .maxAge(Duration.between(Instant.now(), session.expiresAt()))
-                .build();
+        return buildCookie(session.refreshToken(),
+                Duration.between(Instant.now(), session.expiresAt()), isCrossSiteCookie());
     }
 
     public ResponseCookie expiredCookie() {
-        return ResponseCookie.from(COOKIE_NAME, "")
+        return buildCookie("", Duration.ZERO, isCrossSiteCookie());
+    }
+
+    public ResponseCookie expiredLegacyCookie() {
+        return buildCookie("", Duration.ZERO, false);
+    }
+
+    private boolean isCrossSiteCookie() {
+        return cookieSecure && "None".equalsIgnoreCase(cookieSameSite);
+    }
+
+    private ResponseCookie buildCookie(String value, Duration maxAge, boolean partitioned) {
+        return ResponseCookie.from(COOKIE_NAME, value)
                 .httpOnly(true)
                 .secure(cookieSecure)
+                .partitioned(partitioned)
                 .sameSite(cookieSameSite)
                 .path("/api/auth")
-                .maxAge(Duration.ZERO)
+                .maxAge(maxAge)
                 .build();
     }
 
