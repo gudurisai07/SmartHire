@@ -48,7 +48,7 @@ async function fetchWithNetworkRetry(path, options, token) {
       }
     }
     if (error?.name === 'AbortError') {
-      throw new Error(`The backend did not respond in time. Check the server and database connection at ${API_URL}.`);
+      throw new Error(`The request timed out while waiting for the backend at ${API_URL}. Render may be waking the server after inactivity; wait a minute and try again. If it keeps happening, check the backend logs and database connection.`);
     }
     if (error instanceof TypeError) {
       throw new Error(`Cannot reach the backend at ${API_URL} from ${window.location.origin}. Check that it is running and this exact origin is allowed in CORS_ALLOWED_ORIGINS.`);

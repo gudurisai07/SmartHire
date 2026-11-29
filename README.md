@@ -174,6 +174,8 @@ Resumes, profile photos, and interview audio/video bytes are stored in Cloudinar
 
 Create a Render Blueprint from the repository root using [render.yaml](./render.yaml). It configures the Docker service, health check, Cloudinary storage, AI provider failover, and prompts for the Supabase, Cloudinary, CORS, and Ollama settings. Render generates `JWT_SECRET` automatically. The same settings can be entered manually when creating a Docker Web Service with `backend/Dockerfile` and `backend` as the Docker build context.
 
+On Render's free plan, the backend can spin down after inactivity; the first request may take longer while it starts. SmartHire allows up to 90 seconds for sign-in and registration requests. If they still time out, check the backend service logs and database connection settings.
+
 - `JWT_SECRET`: a unique, random secret (at least 32 bytes); do not use the development default.
 - `CORS_ALLOWED_ORIGINS`: comma-separated, exact trusted frontend origins (no trailing slash). Include the Vercel origin and local origins only when using the deployed backend from local development.
 - `OLLAMA_BASE_URL`: for Ollama Cloud, use `https://ollama.com`. The backend calls its `/api/chat` endpoint.

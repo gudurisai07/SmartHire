@@ -226,7 +226,7 @@ function AuthPage({ mode }) {
   const submit = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 90000);
     try {
       const data = await api(`/api/auth/${mode}`, {
         method: 'POST',
