@@ -1005,7 +1005,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             {profile?.resumePath && <button className="text-button" onClick={openResume}>View current resume</button>}
           </section>
           <section className="panel">
-            <div className="section-heading"><div><h2>AI resume analysis</h2><p className="muted-copy">Get feedback based on the content of your actual resume.</p></div><button className="primary-button compact-button" onClick={analyzeResume} disabled={!profile?.resumePath || analysisLoading}>{analysisLoading ? 'Analyzing…' : analysis ? 'Refresh analysis' : 'Analyze resume'}</button></div>
+            <div className="section-heading"><div><h2>Resume insights</h2><p className="muted-copy">Automated feedback based on the content of your actual resume.</p></div><button className="primary-button compact-button" onClick={analyzeResume} disabled={!profile?.resumePath || analysisLoading}>{analysisLoading ? 'Analyzing…' : analysis ? 'Refresh analysis' : 'Analyze resume'}</button></div>
             {!profile?.resumePath && <p className="empty-state">Upload your PDF to enable resume analysis.</p>}
             {analysis && <ResumeAnalysisDashboard data={analysis} />}
             {!analysis && analysisHistory.length > 0 && <ResumeAnalysisDashboard data={{ resumeQualityScore: analysisHistory[0].resumeScore, technicalSkills: analysisHistory[0].extractedSkills, strengths: analysisHistory[0].strengths, recommendedImprovements: analysisHistory[0].suggestions, weaknesses: analysisHistory[0].weaknesses }} />}
@@ -1044,7 +1044,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
         {view === 'questions' && <section className="panel">
           <h2>Interview preparation</h2><p className="muted-copy">Generate role-based questions and answer guidance.</p>
-          <form className="tool-form" onSubmit={generateQuestions}>
+          <form className="tool-form interview-prep-form" onSubmit={generateQuestions}>
             <label>Job<select name="job" required value={selectedJobId} onChange={e=>setSelectedJobId(e.target.value)}><option value="">Select a job</option>{jobOptions}</select></label>
             <label>Category<select name="category"><option>Mixed</option><option>Technical</option><option>HR</option><option>Behavioral</option></select></label>
             <label>Difficulty<select name="difficulty"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
@@ -1071,7 +1071,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
         {view === 'mock' && <section className="panel">
           <h2>AI mock interview</h2><p className="muted-copy">Practice with AI-generated questions in text, audio, or video mode. Recorded answers are transcribed and evaluated for answer content.</p>
-          {!mockInterview && <form className="tool-form" onSubmit={startMockInterview}>
+          {!mockInterview && <form className="tool-form mock-interview-form" onSubmit={startMockInterview}>
             <label>Job<select required value={mockConfig.jobId} onChange={e=>setMockConfig({...mockConfig,jobId:e.target.value})}><option value="">Select a job</option>{jobOptions}</select></label>
             <label>Category<select value={mockConfig.category} onChange={e=>setMockConfig({...mockConfig,category:e.target.value})}><option>Mixed</option><option>Technical</option><option>HR</option><option>Behavioral</option></select></label>
             <label>Difficulty<select value={mockConfig.difficulty} onChange={e=>setMockConfig({...mockConfig,difficulty:e.target.value})}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
@@ -1269,8 +1269,8 @@ function ResumeAnalysisDashboard({ data }) {
   return <section className="resume-analysis-dashboard">
     <div className="resume-analysis-hero">
       <div><span className="eyebrow">RESUME HEALTH</span><h3>ATS compatibility</h3><p>Score reflects structure, readability, skills and ATS readiness.</p></div>
-      <div className="ats-chart-wrap">
-        {validScore == null ? <div className="ats-score-empty">—<small>Run analysis</small></div> : <><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={[{value:validScore},{value:100-validScore}]} dataKey="value" innerRadius="72%" outerRadius="95%" startAngle={90} endAngle={-270} stroke="none"><Cell fill="#3569d4"/><Cell fill="#e7edf7"/></Pie></PieChart></ResponsiveContainer><div className="ats-score-center"><strong>{validScore}</strong><span>/100</span></div></>}
+      <div className="ats-chart-wrap" role="img" aria-label={validScore == null ? 'Resume score is not available yet' : `Resume score: ${validScore} out of 100`}>
+        {validScore == null ? <div className="ats-score-empty">—<small>Run analysis</small></div> : <><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={[{value:validScore},{value:100-validScore}]} dataKey="value" innerRadius="76%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="none" cornerRadius={8}><Cell fill="#a9e62d"/><Cell fill="#e5e9dc"/></Pie></PieChart></ResponsiveContainer><div className="ats-score-center"><small>RESUME SCORE</small><strong>{validScore}</strong><span>out of 100</span></div></>}
       </div>
     </div>
     <div className="resume-analysis-cards">
@@ -1706,7 +1706,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
             <p>Recruiter workspace</p>
             <h1>{view === 'applicants' ? `Applicants · ${selectedJob?.title || ''}` : view === 'jobs' ? 'Manage job postings' : 'Overview'}</h1>
           </div>
-          <div className="avatar">{user.name?.[0] || 'R'}</div>
+          <Link to="/recruiter/profile" className="avatar profile-avatar-button recruiter-profile-avatar" aria-label="Open my profile" title="Open my profile">{user.name?.[0] || 'R'}</Link>
         </header>
         {error && <div className="notice error-notice" role="alert">{error}</div>}
         {warning && <div className="notice warning-notice" role="status">{warning}</div>}
