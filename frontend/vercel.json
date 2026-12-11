@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://smarthire-yldp.onrender.com/api/auth/:path*"
+    },
+    {
+      "source": "/api/account/password",
+      "destination": "https://smarthire-yldp.onrender.com/api/account/password"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
