@@ -1,6 +1,7 @@
 package com.recruitment.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.recruitment.ai.AiService;
 import com.recruitment.dto.InterviewQuestionResponse;
 import com.recruitment.dto.JobMatchResponse;
@@ -20,6 +21,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 
 @RestController @RequestMapping("/api/ai") @PreAuthorize("hasRole('CANDIDATE')")
 public class AiController {
@@ -44,6 +48,19 @@ public class AiController {
         }else if(c.getResumePath()!=null){try(PDDocument doc=Loader.loadPDF(fileStorage.read(c.getResumePath()))){text=new PDFTextStripper().getText(doc);}
         }else throw new IllegalArgumentException("Upload a PDF resume first");
         JsonNode result=ai.analyzeResume(text);
+        if (!result.isObject()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "The AI provider returned an invalid resume analysis response.");
+        }
+        JsonNode detectedSkills=result.path("technicalSkills");
+        if (detectedSkills.isMissingNode() || detectedSkills.isNull() || detectedSkills.isEmpty()) {
+            detectedSkills=result.path("skills");
+        }
+        String mergedSkills=mergeSkills(c.getSkills(), detectedSkills);
+        if (!mergedSkills.equals(c.getSkills() == null ? "" : c.getSkills())) {
+            c.setSkills(mergedSkills);
+            candidates.save(c);
+        }
         ResumeAnalysis analysis=analyses.findFirstByCandidateOrderByAnalyzedAtDesc(c).orElseGet(ResumeAnalysis::new);
         analysis.setCandidate(c);
         JsonNode score=result.path("resumeQualityScore");
@@ -56,7 +73,35 @@ public class AiController {
         analysis.setWeaknesses(firstText(result,"weaknesses","areasForImprovement"));
         analysis.setSuggestions(firstText(result,"recommendedImprovements","improvements","recommendations"));
         analyses.save(analysis);
-        return result;
+        ObjectNode response=((ObjectNode) result).deepCopy();
+        response.put("profileSkills", mergedSkills);
+        return response;
+    }
+
+    private String mergeSkills(String existingSkills, JsonNode analyzedSkills) {
+        Map<String, String> skills = new LinkedHashMap<>();
+        addSkillText(skills, existingSkills);
+        collectSkills(skills, analyzedSkills);
+        return String.join(", ", skills.values());
+    }
+
+    private void collectSkills(Map<String, String> skills, JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) return;
+        if (node.isArray()) {
+            node.forEach(item -> collectSkills(skills, item));
+        } else if (node.isObject()) {
+            node.fields().forEachRemaining(entry -> collectSkills(skills, entry.getValue()));
+        } else if (node.isTextual()) {
+            addSkillText(skills, node.asText());
+        }
+    }
+
+    private void addSkillText(Map<String, String> skills, String value) {
+        if (value == null || value.isBlank()) return;
+        for (String item : value.split("[,;\\r\\n]+")) {
+            String skill = item.trim();
+            if (!skill.isBlank()) skills.putIfAbsent(skill.toLowerCase(Locale.ROOT), skill);
+        }
     }
     @PostMapping("/job-match/{jobId}")
     public JsonNode match(@PathVariable Long jobId,Authentication auth)throws Exception{

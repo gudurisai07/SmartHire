@@ -8,6 +8,7 @@ public class Candidate {
     @OneToOne(optional=false) @JoinColumn(name="user_id", unique=true) private User user;
     private String phone; private String location; private String education;
     private Integer graduationYear;
+    private Integer experienceYears;
     @Column(columnDefinition="TEXT") private String skills;
     @Column(columnDefinition="TEXT") private String experience;
     @Column(columnDefinition="TEXT") private String professionalSummary;
@@ -22,6 +23,7 @@ public class Candidate {
     public String getLocation(){return location;} public void setLocation(String location){this.location=location;}
     public String getEducation(){return education;} public void setEducation(String education){this.education=education;}
     public Integer getGraduationYear(){return graduationYear;} public void setGraduationYear(Integer value){this.graduationYear=value;}
+    public Integer getExperienceYears(){return experienceYears;} public void setExperienceYears(Integer value){this.experienceYears=value;}
     public String getSkills(){return skills;} public void setSkills(String skills){this.skills=skills;}
     public String getExperience(){return experience;} public void setExperience(String experience){this.experience=experience;}
     public String getProfessionalSummary(){return professionalSummary;} public void setProfessionalSummary(String value){this.professionalSummary=value;}

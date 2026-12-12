@@ -2,17 +2,19 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
 import type { CandidateProfile } from '@/lib/models';
 import { useAuth } from '@/auth/AuthContext';
-import { Button, Card, Field, LoadingState, Notice, Screen, SectionTitle } from '@/components/ui';
+import { Button, Card, ChoiceField, Field, LoadingState, Notice, Screen, SectionTitle } from '@/components/ui';
 import { PhoneField } from '@/components/PhoneField';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { colors } from '@/constants/theme';
 
 type ResumeAnalysis = {
+  profileSkills?: string;
   resumeQualityScore?: number;
   atsScore?: number;
   score?: number;
@@ -24,10 +26,52 @@ type ResumeAnalysis = {
 };
 
 const emptyProfile: CandidateProfile = {
-  name: '', email: '', phone: '', location: '', education: '', graduationYear: null,
+  name: '', email: '', phone: '', location: '', education: '', graduationYear: null, experienceYears: null,
   skills: '', experience: '', professionalSummary: '', resumePath: null,
   photoPath: null, resumeFileName: null, latitude: null, longitude: null,
 };
+
+const CUSTOM_EDUCATION = '__other__';
+const EDUCATION_OPTIONS = [
+  { label: 'High school / 10th', value: 'High school / 10th' },
+  { label: 'Intermediate / 12th', value: 'Intermediate / 12th' },
+  { label: 'Diploma', value: 'Diploma' },
+  { label: 'ITI', value: 'ITI' },
+  { label: "Bachelor's degree", value: "Bachelor's degree" },
+  { label: 'B.A.', value: 'B.A.' },
+  { label: 'B.Sc.', value: 'B.Sc.' },
+  { label: 'B.Com', value: 'B.Com' },
+  { label: 'BBA', value: 'BBA' },
+  { label: 'BCA', value: 'BCA' },
+  { label: 'B.E.', value: 'B.E.' },
+  { label: 'B.Tech', value: 'B.Tech' },
+  { label: "Master's degree", value: "Master's degree" },
+  { label: 'M.A.', value: 'M.A.' },
+  { label: 'M.Sc.', value: 'M.Sc.' },
+  { label: 'M.Com', value: 'M.Com' },
+  { label: 'MBA', value: 'MBA' },
+  { label: 'MCA', value: 'MCA' },
+  { label: 'M.E.', value: 'M.E.' },
+  { label: 'M.Tech', value: 'M.Tech' },
+  { label: 'PhD / Doctorate', value: 'PhD / Doctorate' },
+  { label: 'Other (enter manually)', value: CUSTOM_EDUCATION },
+];
+const EDUCATION_VALUES = new Set(EDUCATION_OPTIONS.map((option) => option.value));
+const GRADUATION_YEAR_OPTIONS = [
+  { label: 'Not specified', value: '' },
+  ...Array.from({ length: 81 }, (_, index) => {
+    const year = new Date().getFullYear() - index;
+    return { label: String(year), value: String(year) };
+  }),
+];
+const EXPERIENCE_YEAR_OPTIONS = [
+  { label: 'Not specified', value: '' },
+  ...Array.from({ length: 10 }, (_, years) => ({
+    label: `${years} ${years === 1 ? 'year' : 'years'}`,
+    value: String(years),
+  })),
+  { label: '10+ years', value: '10' },
+];
 
 async function uploadAsset(uri: string, name: string, type: string, endpoint: string) {
   const form = new FormData();
@@ -55,13 +99,24 @@ export default function CandidateProfileScreen() {
   const [uploading, setUploading] = useState(false);
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [educationCustom, setEducationCustom] = useState('');
+  const [locationLoading, setLocationLoading] = useState(false);
 
   const reportPhotoError = useCallback((message: string) => setError(message), []);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
     try {
-      setProfile(await apiJson<CandidateProfile>('/api/candidates/profile'));
+      const loaded = await apiJson<CandidateProfile>('/api/candidates/profile');
+      setProfile({
+        ...loaded,
+        education: loaded.education && !EDUCATION_VALUES.has(loaded.education)
+          ? CUSTOM_EDUCATION
+          : loaded.education,
+      });
+      setEducationCustom(
+        loaded.education && !EDUCATION_VALUES.has(loaded.education) ? loaded.education : '',
+      );
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load your profile.');
@@ -87,6 +142,12 @@ export default function CandidateProfileScreen() {
       setError('Enter a valid phone number using the selected country code.');
       return;
     }
+    const isCustomEducation = profile.education === CUSTOM_EDUCATION
+      || Boolean(profile.education && !EDUCATION_VALUES.has(profile.education));
+    if (isCustomEducation && !educationCustom.trim()) {
+      setError('Enter your education level or choose a listed option.');
+      return;
+    }
     setSaving(true);
     setError('');
     setNotice('');
@@ -96,16 +157,70 @@ export default function CandidateProfileScreen() {
         body: JSON.stringify({
           ...profile,
           name: profile.name.trim(),
+          education: isCustomEducation ? educationCustom.trim() : profile.education,
           phone: profile.phone || null,
           graduationYear: profile.graduationYear ? Number(profile.graduationYear) : null,
+          experienceYears: profile.experienceYears == null ? null : Number(profile.experienceYears),
         }),
       });
-      setProfile(saved);
+      setProfile({
+        ...saved,
+        education: saved.education && !EDUCATION_VALUES.has(saved.education)
+          ? CUSTOM_EDUCATION
+          : saved.education,
+      });
+      setEducationCustom(saved.education && !EDUCATION_VALUES.has(saved.education) ? saved.education : '');
       setNotice('Your profile has been saved.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save your profile.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function getCurrentLocation() {
+    setLocationLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        throw new Error('Allow location access to use your current location.');
+      }
+      const current = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const { latitude, longitude } = current.coords;
+      let location = '';
+      if (Platform.OS === 'web') {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`,
+        );
+        if (!response.ok) throw new Error('Could not find the address for your current location.');
+        const place = await response.json() as { address?: Record<string, string> };
+        const address = place.address || {};
+        location = [
+          address.city || address.town || address.village || address.county,
+          address.state,
+          address.country,
+        ].filter(Boolean).join(', ');
+      } else {
+        const [address] = await Location.reverseGeocodeAsync({ latitude, longitude });
+        location = [
+          address?.city || address?.subregion || address?.district,
+          address?.region,
+          address?.country,
+        ].filter(Boolean).join(', ');
+      }
+      if (!location) {
+        throw new Error('Could not identify your city. Enter it manually and save the location pin.');
+      }
+      setProfile((current) => ({ ...current, location, latitude, longitude }));
+      setNotice('Current location added. Save your profile to keep it.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not get your current location.');
+    } finally {
+      setLocationLoading(false);
     }
   }
 
@@ -177,7 +292,9 @@ export default function CandidateProfileScreen() {
     setError('');
     setNotice('');
     try {
-      setAnalysis(await apiJson<ResumeAnalysis>('/api/ai/resume/analyze', { method: 'POST' }));
+      const result = await apiJson<ResumeAnalysis>('/api/ai/resume/analyze', { method: 'POST' });
+      setAnalysis(result);
+      if (typeof result.profileSkills === 'string') update('skills', result.profileSkills);
       setNotice('Resume analysis is ready.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not analyze your resume.');
@@ -202,20 +319,53 @@ export default function CandidateProfileScreen() {
         <Field label="Account email" editable={false} value={profile.email || session?.email || ''} />
         <PhoneField value={profile.phone || ''} onChange={(value) => update('phone', value)} />
         <Field label="Location" onChangeText={(value) => update('location', value)} placeholder="City, country" value={profile.location || ''} />
+        <Button
+          compact
+          title={locationLoading ? 'Finding location…' : 'Use my current location'}
+          variant="secondary"
+          onPress={() => void getCurrentLocation()}
+          loading={locationLoading}
+        />
       </Card>
       <Card>
         <SectionTitle>Experience and education</SectionTitle>
-        <Field label="Education" onChangeText={(value) => update('education', value)} placeholder="Degree or qualification" value={profile.education || ''} />
-        <Field
+        <ChoiceField
+          label="Education"
+          options={EDUCATION_OPTIONS}
+          value={profile.education || ''}
+          onChange={(value) => {
+            if (value === CUSTOM_EDUCATION) {
+              if (profile.education && !EDUCATION_VALUES.has(profile.education)) setEducationCustom(profile.education);
+              update('education', CUSTOM_EDUCATION);
+            } else {
+              setEducationCustom('');
+              update('education', value);
+            }
+          }}
+        />
+        {profile.education === CUSTOM_EDUCATION
+          || Boolean(profile.education && !EDUCATION_VALUES.has(profile.education)) ? (
+          <Field
+            label="Other education"
+            onChangeText={setEducationCustom}
+            placeholder="Enter your qualification"
+            value={educationCustom}
+          />
+        ) : null}
+        <ChoiceField
           label="Graduation year"
-          keyboardType="number-pad"
-          maxLength={4}
-          onChangeText={(value) => update('graduationYear', value ? Number(value) : null)}
-          placeholder="e.g. 2025"
+          options={GRADUATION_YEAR_OPTIONS}
+          onChange={(value) => update('graduationYear', value ? Number(value) : null)}
           value={profile.graduationYear?.toString() || ''}
         />
+        <ChoiceField
+          label="Years of experience"
+          options={EXPERIENCE_YEAR_OPTIONS}
+          onChange={(value) => update('experienceYears', value ? Number(value) : null)}
+          value={profile.experienceYears?.toString() || ''}
+        />
         <Field label="Skills" multiline onChangeText={(value) => update('skills', value)} placeholder="Java, React, communication…" value={profile.skills || ''} />
-        <Field label="Experience" multiline onChangeText={(value) => update('experience', value)} placeholder="Summarize your work experience" value={profile.experience || ''} />
+        <Field label="Experience details" multiline onChangeText={(value) => update('experience', value)} placeholder="Summarize your work experience" value={profile.experience || ''} />
         <Field label="Professional summary" multiline onChangeText={(value) => update('professionalSummary', value)} placeholder="A short introduction about your career" value={profile.professionalSummary || ''} />
       </Card>
       <Card>

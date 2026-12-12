@@ -53,6 +53,7 @@ export type CandidateProfile = {
   location: string | null;
   education: string | null;
   graduationYear: number | null;
+  experienceYears: number | null;
   skills: string | null;
   experience: string | null;
   professionalSummary: string | null;

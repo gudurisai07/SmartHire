@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -111,6 +113,82 @@ export function Field({ label, hint, icon, style, ...inputProps }: InputProps) {
   );
 }
 
+export type ChoiceOption = { label: string; value: string };
+
+export function ChoiceField({
+  label,
+  value,
+  options,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: string;
+  options: ChoiceOption[];
+  onChange: (value: string) => void;
+  hint?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  const selected = options.find((option) => option.value === value);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${selected?.label || 'Choose an option'}`}
+        accessibilityState={{ expanded: visible }}
+        onPress={() => setVisible(true)}
+        style={styles.choiceInput}
+      >
+        <Text style={[styles.choiceValue, !selected && styles.choicePlaceholder]}>
+          {selected?.label || 'Choose an option'}
+        </Text>
+        <Text style={styles.choiceChevron}>⌄</Text>
+      </Pressable>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setVisible(false)}
+        transparent
+        visible={visible}
+      >
+        <View style={styles.choiceModalRoot}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close options"
+            onPress={() => setVisible(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.choiceModalSheet}>
+            <Text style={styles.choiceModalTitle}>{label}</Text>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {options.map((option) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: option.value === value }}
+                  key={option.value}
+                  onPress={() => {
+                    onChange(option.value);
+                    setVisible(false);
+                  }}
+                  style={styles.choiceOption}
+                >
+                  <Text style={[
+                    styles.choiceOptionText,
+                    option.value === value && styles.choiceOptionSelected,
+                  ]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
 export function Notice({
   message,
   tone = 'error',
@@ -167,6 +245,16 @@ const styles = StyleSheet.create({
   input: { minHeight: 46, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white, color: colors.ink, fontSize: 15 },
   inputShell: { minHeight: 48, paddingLeft: 13, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white },
   iconInput: { flex: 1, minHeight: 44, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent' },
+  choiceInput: { minHeight: 46, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white },
+  choiceValue: { color: colors.ink, fontSize: 15 },
+  choicePlaceholder: { color: colors.muted },
+  choiceChevron: { color: colors.muted, fontSize: 22, lineHeight: 24 },
+  choiceModalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(16, 24, 39, 0.42)' },
+  choiceModalSheet: { maxHeight: '75%', padding: 18, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: colors.paper },
+  choiceModalTitle: { paddingBottom: 12, color: colors.midnight, fontSize: 18, fontWeight: '800' },
+  choiceOption: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: colors.line },
+  choiceOptionText: { color: colors.ink, fontSize: 15 },
+  choiceOptionSelected: { color: colors.green, fontWeight: '800' },
   multiline: { minHeight: 100, textAlignVertical: 'top' },
   hint: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, borderWidth: 1, borderRadius: 14 },

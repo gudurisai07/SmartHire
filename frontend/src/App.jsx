@@ -6,6 +6,19 @@ import { createResumeDocx, parseLatexResume, printResumePdf } from './resumeExpo
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
 
+const CUSTOM_EDUCATION = '__other__';
+const EDUCATION_OPTIONS = [
+  'High school / 10th', 'Intermediate / 12th', 'Diploma', 'ITI',
+  "Bachelor's degree", 'B.A.', 'B.Sc.', 'B.Com', 'BBA', 'BCA', 'B.E.', 'B.Tech',
+  "Master's degree", 'M.A.', 'M.Sc.', 'M.Com', 'MBA', 'MCA', 'M.E.', 'M.Tech',
+  'PhD / Doctorate'
+];
+const GRADUATION_YEAR_OPTIONS = Array.from(
+  { length: 81 },
+  (_, index) => new Date().getFullYear() - index
+);
+const EXPERIENCE_YEAR_OPTIONS = Array.from({ length: 10 }, (_, years) => years);
+
 async function photoResponse(response) {
   if (response.status === 404) return null;
   if (response.ok) return response.blob();
@@ -425,6 +438,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [view, setView] = useState(initialView);
   const [profile, setProfile] = useState(null);
   const [profileForm, setProfileForm] = useState({});
+  const [educationCustom, setEducationCustom] = useState('');
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [stats, setStats] = useState({});
@@ -530,6 +544,11 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     ]).then(([candidateProfile, availableJobs, myApplications, analytics]) => {
       setProfile(candidateProfile);
       setProfileForm(candidateProfile);
+      setEducationCustom(
+        candidateProfile.education && !EDUCATION_OPTIONS.includes(candidateProfile.education)
+          ? candidateProfile.education
+          : ''
+      );
       setResumeFileName(candidateProfile.resumeFileName || '');
       setJobs(availableJobs);
       setApplications(myApplications);
@@ -588,6 +607,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     ['location', 'Location', profile?.location],
     ['education', 'Education', profile?.education],
     ['graduationYear', 'Graduation year', profile?.graduationYear],
+    ['experienceYears', 'Years of experience', profile?.experienceYears],
     ['skills', 'Skills', profile?.skills],
     ['experience', 'Experience', profile?.experience],
     ['professionalSummary', 'Professional summary', profile?.professionalSummary],
@@ -597,9 +617,19 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const completedProfileItems = profileChecklist.filter(([, , value]) => value != null && String(value).trim() !== '');
   const profileCompletion = profile ? Math.round((completedProfileItems.length / profileChecklist.length) * 100) : null;
   const profileNextSteps = profileChecklist.filter(([, , value]) => value == null || String(value).trim() === '').slice(0, 3);
+  const currentEducation = profileForm.education || '';
+  const educationIsCustom = currentEducation === CUSTOM_EDUCATION
+    || Boolean(currentEducation && !EDUCATION_OPTIONS.includes(currentEducation));
+  const educationChoice = educationIsCustom ? CUSTOM_EDUCATION : currentEducation;
 
   function showMessage(message) { setNotice(message); setError(''); }
   function showError(reason) { setError(reason); setNotice(''); }
+
+  function applyProfileSkillsFromAnalysis(result) {
+    if (typeof result?.profileSkills !== 'string') return;
+    setProfile((current) => current ? { ...current, skills: result.profileSkills } : current);
+    setProfileForm((current) => ({ ...current, skills: result.profileSkills }));
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -607,13 +637,26 @@ function CandidateWorkspace({ initialView = 'overview' }) {
       showError('Enter a valid phone number for the selected country.');
       return;
     }
+    if (educationIsCustom && !educationCustom.trim()) {
+      showError('Enter your education level or choose a listed option.');
+      return;
+    }
     setBusy(true);
     try {
       const saved = await api('/api/candidates/profile', {
         method: 'PUT',
-        body: JSON.stringify({ ...profileForm, phone: normalizePhoneNumber(profileForm.phone) })
+        body: JSON.stringify({
+          ...profileForm,
+          education: educationIsCustom ? educationCustom.trim() : profileForm.education,
+          phone: normalizePhoneNumber(profileForm.phone)
+        })
       });
-      setProfile(saved); setProfileForm(saved); showMessage('Profile saved successfully.');
+      setProfile(saved);
+      setProfileForm(saved);
+      setEducationCustom(
+        saved.education && !EDUCATION_OPTIONS.includes(saved.education) ? saved.education : ''
+      );
+      showMessage('Profile saved successfully.');
     } catch (e) { showError(e.message); } finally { setBusy(false); }
   }
 
@@ -673,6 +716,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
       setAnalysisLoading(true);
       const result = await api('/api/ai/resume/analyze', { method: 'POST' });
       setAnalysis(result);
+      applyProfileSkillsFromAnalysis(result);
       setAnalysisHistory(await api('/api/ai/resume/analyses'));
       showMessage('Resume uploaded and analyzed successfully.');
     } catch (e) { showError(e.message); } finally { setBusy(false); }
@@ -685,6 +729,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     try {
       const result = await api('/api/ai/resume/analyze', { method: 'POST' });
       setAnalysis(result);
+      applyProfileSkillsFromAnalysis(result);
       setAnalysisHistory(await api('/api/ai/resume/analyses'));
       setView('resume');
     } catch (e) { showError(e.message); } finally { setBusy(false); setAnalysisLoading(false); }
@@ -1020,10 +1065,21 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <PhoneField value={profileForm.phone || ''} onChange={(phone) => setProfileForm(current => ({ ...current, phone }))} />
             <label>Location<input value={profileForm.location || ''} onChange={e=>setProfileForm({...profileForm,location:e.target.value})} />{profileForm.latitude != null && profileForm.longitude != null && <a className="location-map-link" href={`https://www.openstreetmap.org/?mlat=${profileForm.latitude}&mlon=${profileForm.longitude}#map=15/${profileForm.latitude}/${profileForm.longitude}`} target="_blank" rel="noreferrer">View saved pin on map</a>}</label>
             <div className="location-action-field"><span>Location services</span><button type="button" className="secondary-button compact-button" onClick={useCurrentLocation} disabled={locationLoading}>{locationLoading ? 'Finding location…' : 'Use my current location'}</button><small>Your browser asks permission before sharing your location.</small></div>
-            <label>Education<input value={profileForm.education || ''} onChange={e=>setProfileForm({...profileForm,education:e.target.value})} /></label>
-            <label>Graduation year<input type="number" value={profileForm.graduationYear || ''} onChange={e=>setProfileForm({...profileForm,graduationYear:e.target.value ? Number(e.target.value) : null})} /></label>
+            <label>Education<select value={educationChoice} onChange={e=>{
+              const value=e.target.value;
+              if(value===CUSTOM_EDUCATION){
+                setEducationCustom(current=>current || (currentEducation && !EDUCATION_OPTIONS.includes(currentEducation) && currentEducation!==CUSTOM_EDUCATION ? currentEducation : ''));
+                setProfileForm(current=>({...current,education:CUSTOM_EDUCATION}));
+              }else{
+                setEducationCustom('');
+                setProfileForm(current=>({...current,education:value}));
+              }
+            }}><option value="">Select education</option>{EDUCATION_OPTIONS.map(value=><option key={value} value={value}>{value}</option>)}<option value={CUSTOM_EDUCATION}>Other (enter manually)</option></select></label>
+            {educationIsCustom && <label>Other education<input value={educationCustom} onChange={e=>setEducationCustom(e.target.value)} placeholder="Enter your qualification" /></label>}
+            <label>Graduation year<select value={profileForm.graduationYear ?? ''} onChange={e=>setProfileForm({...profileForm,graduationYear:e.target.value ? Number(e.target.value) : null})}><option value="">Not specified</option>{GRADUATION_YEAR_OPTIONS.map(year=><option key={year} value={year}>{year}</option>)}</select></label>
+            <label>Years of experience<select value={profileForm.experienceYears ?? ''} onChange={e=>setProfileForm({...profileForm,experienceYears:e.target.value ? Number(e.target.value) : null})}><option value="">Not specified</option>{EXPERIENCE_YEAR_OPTIONS.map(years=><option key={years} value={years}>{years} {years===1?'year':'years'}</option>)}<option value="10">10+ years</option></select></label>
             <label className="full-width">Skills<input value={profileForm.skills || ''} onChange={e=>setProfileForm({...profileForm,skills:e.target.value})} placeholder="Java, React, SQL" /></label>
-            <label className="full-width">Experience<textarea rows="3" value={profileForm.experience || ''} onChange={e=>setProfileForm({...profileForm,experience:e.target.value})} /></label>
+            <label className="full-width">Experience details<textarea rows="3" value={profileForm.experience || ''} onChange={e=>setProfileForm({...profileForm,experience:e.target.value})} /></label>
             <label className="full-width">Professional summary<textarea rows="4" value={profileForm.professionalSummary || ''} onChange={e=>setProfileForm({...profileForm,professionalSummary:e.target.value})} /></label>
           </div>
           <div className="form-actions"><button className="primary-button compact-button" disabled={busy}>Save profile</button></div>

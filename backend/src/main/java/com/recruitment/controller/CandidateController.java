@@ -45,7 +45,7 @@ public class CandidateController {
         User user=users.findByEmail(authentication.getName()).orElseThrow();
         Candidate c=current(authentication);
         return new CandidateProfile(user.getName(), user.getEmail(), c.getPhone(), c.getLocation(),
-                c.getEducation(), c.getGraduationYear(), c.getSkills(), c.getExperience(),
+                c.getEducation(), c.getGraduationYear(), c.getSkills(), c.getExperience(), c.getExperienceYears(),
                 c.getProfessionalSummary(), c.getResumePath(), c.getPhotoPath(), c.getResumeFileName(), c.getLatitude(), c.getLongitude());
     }
 
@@ -57,6 +57,7 @@ public class CandidateController {
         c.setPhone(request.phone()); c.setLocation(request.location()); c.setEducation(request.education());
         c.setGraduationYear(request.graduationYear()); c.setSkills(request.skills());
         c.setExperience(request.experience()); c.setProfessionalSummary(request.professionalSummary());
+        c.setExperienceYears(request.experienceYears());
         c.setLatitude(request.latitude()); c.setLongitude(request.longitude());
         c=candidates.save(c);
         return profile(authentication);
