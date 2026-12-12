@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
 import type { CandidateProfile } from '@/lib/models';
@@ -30,11 +30,18 @@ const emptyProfile: CandidateProfile = {
 };
 
 async function uploadAsset(uri: string, name: string, type: string, endpoint: string) {
-  const fileResponse = await fetch(uri);
-  if (!fileResponse.ok) throw new Error('Could not read the selected file. Please choose it again.');
-  const blob = await fileResponse.blob();
   const form = new FormData();
-  form.append('file', blob.slice(0, blob.size, type), name);
+  if (Platform.OS === 'web') {
+    const fileResponse = await fetch(uri);
+    if (!fileResponse.ok) throw new Error('Could not read the selected file. Please choose it again.');
+    const blob = await fileResponse.blob();
+    form.append('file', blob.slice(0, blob.size, type), name);
+  } else {
+    const nativeForm = form as FormData & {
+      append(field: string, file: { uri: string; name: string; type: string }): void;
+    };
+    nativeForm.append('file', { uri, name, type });
+  }
   return apiFetch(endpoint, { method: 'POST', body: form });
 }
 
