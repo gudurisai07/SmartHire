@@ -165,7 +165,7 @@ Unreadable or empty resumes are marked for manual review. Interview scheduling r
 ## 🔐 Security
 
 - JWT-based authentication for secure login and API access.
-- The database user ID/email remain stable across logins; each login receives a new JWT with a unique `jti`. Access tokens expire after seven days by default and refresh automatically while the HttpOnly refresh session remains valid (30 days, rotated on use). Production cross-site refresh cookies use `SameSite=None; Secure; Partitioned` for Vercel-to-Render sessions. Keep `JWT_SECRET` stable across backend restarts or existing tokens will be rejected.
+- The database user ID/email remain stable across logins; each login receives a new JWT with a unique `jti`. Access tokens expire after seven days by default and refresh sessions remain valid for 30 days, rotating on use. Web clients use an HttpOnly refresh cookie (`SameSite=None; Secure; Partitioned` for Vercel-to-Render); native mobile clients receive the rotating refresh token in the auth response and store it with Expo SecureStore because React Native fetch cookie authentication is unstable. Keep `JWT_SECRET` stable across backend restarts or existing tokens will be rejected.
 - Role-based authorization for Candidates, Recruiters, and Admins.
 - Protected APIs based on user roles.
 - Secure password handling.

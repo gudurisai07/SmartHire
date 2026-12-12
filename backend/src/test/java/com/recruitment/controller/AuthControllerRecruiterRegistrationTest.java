@@ -39,7 +39,7 @@ class AuthControllerRecruiterRegistrationTest {
         when(refreshSessions.expiredLegacyCookie()).thenReturn(ResponseCookie.from("refresh", "").maxAge(0).build());
 
         var response = controller.register(new RegisterRequest("HR Manager", "hr@example.com", "password",
-                Role.RECRUITER, "  Example Company  "));
+                Role.RECRUITER, "  Example Company  "), null, null);
 
         var savedRecruiter = org.mockito.ArgumentCaptor.forClass(Recruiter.class);
         verify(recruiters).save(savedRecruiter.capture());
@@ -52,7 +52,7 @@ class AuthControllerRecruiterRegistrationTest {
         when(users.findByEmail("hr@example.com")).thenReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class, () -> controller.register(
-                new RegisterRequest("HR Manager", "hr@example.com", "password", Role.RECRUITER, "  ")));
+                new RegisterRequest("HR Manager", "hr@example.com", "password", Role.RECRUITER, "  "), null, null));
 
         verify(users, never()).save(any(User.class));
     }

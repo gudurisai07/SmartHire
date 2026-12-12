@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import {
   apiJson,
   clearSession,
+  getRefreshToken,
   persistSession,
   restoreSession,
   setAuthExpiredHandler,
@@ -79,7 +80,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logout = useCallback(async () => {
     let remoteError: unknown = null;
     try {
-      await apiJson<void>('/api/auth/logout', { method: 'POST', body: '{}' });
+      await apiJson<void>('/api/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: getRefreshToken() }),
+      });
     } catch (error) {
       remoteError = error;
     } finally {

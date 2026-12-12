@@ -27,6 +27,7 @@ public class AuthController {
     private final JwtService jwt;
     private final RefreshSessionService refreshSessions;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private static final String MOBILE_CLIENT = "mobile";
 
     public AuthController(UserRepository users, CandidateRepository candidates,
                           RecruiterRepository recruiters, JwtService jwt, RefreshSessionService refreshSessions) {
@@ -35,7 +36,10 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            @RequestHeader(value = "X-SmartHire-Client", required = false) String clientType,
+            @RequestHeader(value = "Origin", required = false) String origin) {
         if (users.findByEmail(request.email()).isPresent())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
         Role role = request.role() == null ? Role.CANDIDATE : request.role();
@@ -54,28 +58,45 @@ public class AuthController {
             recruiter.setCompanyName(request.companyName().trim());
             recruiters.save(recruiter);
         }
-        return authenticated(user, refreshSessions.issue(user));
+        return authenticated(user, refreshSessions.issue(user), isNativeClient(clientType, origin));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            @RequestHeader(value = "X-SmartHire-Client", required = false) String clientType,
+            @RequestHeader(value = "Origin", required = false) String origin) {
         User user=users.findByEmail(request.email().toLowerCase())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
         if (!user.isEnabled() || !passwordEncoder.matches(request.password(), user.getPassword()))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
-        return authenticated(user, refreshSessions.issue(user));
+        return authenticated(user, refreshSessions.issue(user), isNativeClient(clientType, origin));
     }
 
     @PostMapping(value = "/refresh", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuthResponse> refresh(
-            @CookieValue(value = RefreshSessionService.COOKIE_NAME, required = false) String refreshToken) {
+            @CookieValue(value = RefreshSessionService.COOKIE_NAME, required = false) String cookieToken,
+            @RequestBody(required = false) RefreshRequest request,
+            @RequestHeader(value = "X-SmartHire-Client", required = false) String clientType,
+            @RequestHeader(value = "Origin", required = false) String origin) {
+        boolean mobileClient = isNativeClient(clientType, origin);
+        String refreshToken = mobileClient && request != null && !isBlank(request.refreshToken())
+                ? request.refreshToken()
+                : cookieToken;
         RefreshSessionService.IssuedSession session = refreshSessions.rotate(refreshToken);
-        return authenticated(session.user(), session);
+        return authenticated(session.user(), session, mobileClient);
     }
 
     @PostMapping(value = "/logout", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> logout(
-            @CookieValue(value = RefreshSessionService.COOKIE_NAME, required = false) String refreshToken) {
+            @CookieValue(value = RefreshSessionService.COOKIE_NAME, required = false) String cookieToken,
+            @RequestBody(required = false) RefreshRequest request,
+            @RequestHeader(value = "X-SmartHire-Client", required = false) String clientType,
+            @RequestHeader(value = "Origin", required = false) String origin) {
+        boolean mobileClient = isNativeClient(clientType, origin);
+        String refreshToken = mobileClient && request != null && !isBlank(request.refreshToken())
+                ? request.refreshToken()
+                : cookieToken;
         refreshSessions.revoke(refreshToken);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredLegacyCookie().toString(),
@@ -83,12 +104,23 @@ public class AuthController {
                 .build();
     }
 
-    private ResponseEntity<AuthResponse> authenticated(User user, RefreshSessionService.IssuedSession session) {
+    private ResponseEntity<AuthResponse> authenticated(
+            User user, RefreshSessionService.IssuedSession session, boolean mobileClient) {
         AuthResponse response = new AuthResponse(jwt.generateToken(user), user.getId(),
-                user.getName(), user.getEmail(), user.getRole());
+                user.getName(), user.getEmail(), user.getRole(),
+                mobileClient ? session.refreshToken() : null);
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshSessions.expiredLegacyCookie().toString(),
                         refreshSessions.cookie(session).toString())
                 .body(response);
+    }
+
+    private boolean isNativeClient(String clientType, String origin) {
+        return MOBILE_CLIENT.equalsIgnoreCase(clientType == null ? "" : clientType.trim())
+                && (origin == null || origin.isBlank());
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
