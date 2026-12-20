@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api, authorizedFetch, endSession } from './api';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { createResumeDocx, parseLatexResume, printResumePdf } from './resumeExport';
+import { createResumeDocx, formatLatexSource, parseLatexResume, printResumePdf } from './resumeExport';
 import ChatDesk from './ChatDesk';
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
@@ -21,6 +21,12 @@ const EDUCATION_HISTORY_LEVELS = [
   ['DOCTORATE', 'Doctorate'],
   ['OTHER', 'Other qualification']
 ];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function projectMonthLabel(value) {
+  if (!value) return '';
+  const [year, month] = value.split('-');
+  return `${MONTH_NAMES[Number(month) - 1] || month} ${year}`;
+}
 
 async function photoResponse(response) {
   if (response.status === 404) return null;
@@ -395,6 +401,13 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [view, setView] = useState(initialView);
   const [profile, setProfile] = useState(null);
   const [profileForm, setProfileForm] = useState({});
+  const [projects, setProjects] = useState([]);
+  const [projectForm, setProjectForm] = useState({ title: '', taggedAs: 'WORK', clientName: '', status: 'IN_PROGRESS', startDate: '', endDate: '', description: '', liveDemoUrl: '', githubUrl: '' });
+  const [projectEditingId, setProjectEditingId] = useState(null);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [projectExpandedIds, setProjectExpandedIds] = useState(() => new Set());
+  const [educationForm, setEducationForm] = useState({ level: 'TENTH', qualification: '', institution: '', graduationYear: '' });
+  const [educationModalOpen, setEducationModalOpen] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [stats, setStats] = useState({});
@@ -498,10 +511,12 @@ function CandidateWorkspace({ initialView = 'overview' }) {
       api('/api/candidates/profile'),
       api('/api/jobs'),
       api('/api/applications/my'),
-      api('/api/analytics/candidate')
-    ]).then(([candidateProfile, availableJobs, myApplications, analytics]) => {
+      api('/api/analytics/candidate'),
+      api('/api/candidates/projects')
+    ]).then(([candidateProfile, availableJobs, myApplications, analytics, candidateProjects]) => {
       setProfile(candidateProfile);
       setProfileForm(candidateProfile);
+      setProjects(candidateProjects);
       setResumeFileName(candidateProfile.resumeFileName || '');
       setJobs(availableJobs);
       setApplications(myApplications);
@@ -571,30 +586,169 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const completedProfileItems = profileChecklist.filter(([, , value]) => value != null && String(value).trim() !== '');
   const profileCompletion = profile ? Math.round((completedProfileItems.length / profileChecklist.length) * 100) : null;
   const profileNextSteps = profileChecklist.filter(([, , value]) => value == null || String(value).trim() === '').slice(0, 3);
+  const dashboardEducation = [...(profile?.educationHistory || [])]
+    .filter((entry) => entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
+    .sort((left, right) => {
+      const leftOrder = EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === left.level);
+      const rightOrder = EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === right.level);
+      return (leftOrder < 0 ? EDUCATION_HISTORY_LEVELS.length : leftOrder)
+        - (rightOrder < 0 ? EDUCATION_HISTORY_LEVELS.length : rightOrder);
+    });
+  if (!dashboardEducation.length && profile?.education) {
+    dashboardEducation.push({
+      level: null,
+      qualification: profile.education,
+      institution: null,
+      graduationYear: profile.graduationYear
+    });
+  }
+  const profileEducationEntries = [...(profileForm.educationHistory || [])]
+    .filter((entry) => entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
+    .sort((left, right) => EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === left.level)
+      - EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === right.level));
+  const dashboardSkills = (profile?.skills || '')
+    .split(/[,;\n|]/)
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+  const dashboardExperience = (profile?.experience || '').trim();
+  const dashboardHasResumeDetails = Boolean(
+    profile?.phone || profile?.location || profile?.experienceYears != null
+    || profile?.professionalSummary || dashboardSkills.length || dashboardEducation.length || dashboardExperience
+  );
+  const dashboardResumeScore = analysis?.resumeQualityScore ?? analysis?.atsScore ?? stats.resumeAnalysisScore;
   function showMessage(message) { setNotice(message); setError(''); }
   function showError(reason) { setError(reason); setNotice(''); }
+
+  function openEducationEditor(entry = null) {
+    setEducationForm({
+      level: entry?.level || 'TENTH',
+      qualification: entry?.qualification || '',
+      institution: entry?.institution || '',
+      graduationYear: entry?.graduationYear?.toString() || ''
+    });
+    setEducationModalOpen(true);
+    setError('');
+  }
+
+  function saveEducationEntry() {
+    const updated = {
+      level: educationForm.level,
+      qualification: educationForm.qualification.trim(),
+      institution: educationForm.institution.trim(),
+      graduationYear: educationForm.graduationYear ? Number(educationForm.graduationYear) : null
+    };
+    if (!updated.qualification && !updated.institution && !updated.graduationYear) {
+      showError('Add a qualification, institution, or graduation year first.');
+      return;
+    }
+    setProfileForm((current) => ({
+      ...current,
+      educationHistory: [
+        ...(current.educationHistory || []).filter((entry) => entry.level !== updated.level),
+        updated
+      ]
+    }));
+    setEducationModalOpen(false);
+    showMessage('Education added. Save your profile to keep this change.');
+  }
+
+  function openProjectEditor(project = null) {
+    setProjectEditingId(project?.id ?? null);
+    setProjectForm(project ? {
+      title: project.title || '',
+      taggedAs: project.taggedAs || 'WORK',
+      clientName: project.clientName || '',
+      status: project.status || 'IN_PROGRESS',
+      startDate: project.startDate || '',
+      endDate: project.endDate || '',
+      description: project.description || '',
+      liveDemoUrl: project.liveDemoUrl || '',
+      githubUrl: project.githubUrl || ''
+    } : {
+      title: '', taggedAs: 'WORK', clientName: '', status: 'IN_PROGRESS',
+      startDate: '', endDate: '', description: '', liveDemoUrl: '', githubUrl: ''
+    });
+    setProjectModalOpen(true);
+    setError('');
+  }
+
+  async function saveProject(event) {
+    event.preventDefault();
+    if (!projectForm.title.trim() || !projectForm.clientName.trim() || !projectForm.description.trim()) {
+      showError('Add a project title, client, and project details.');
+      return;
+    }
+    if (projectForm.startDate && projectForm.endDate && projectForm.endDate < projectForm.startDate) {
+      showError('The project end date must be on or after the start date.');
+      return;
+    }
+    for (const [label, value] of [['Live demo', projectForm.liveDemoUrl], ['GitHub', projectForm.githubUrl]]) {
+      if (!value) continue;
+      try {
+        const url = new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error();
+      } catch {
+        showError(`${label} link must be a valid http or https URL.`);
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      const saved = await api(projectEditingId ? `/api/candidates/projects/${projectEditingId}` : '/api/candidates/projects', {
+        method: projectEditingId ? 'PUT' : 'POST',
+        body: JSON.stringify({
+          ...projectForm,
+          title: projectForm.title.trim(),
+          clientName: projectForm.clientName.trim(),
+          description: projectForm.description.trim(),
+          startDate: projectForm.startDate || null,
+          endDate: projectForm.endDate || null,
+          liveDemoUrl: projectForm.liveDemoUrl.trim() || null,
+          githubUrl: projectForm.githubUrl.trim() || null
+        })
+      });
+      setProjects((current) => projectEditingId
+        ? current.map((project) => project.id === saved.id ? saved : project)
+        : [saved, ...current]);
+      setProjectModalOpen(false);
+      setProjectEditingId(null);
+      showMessage(projectEditingId ? 'Project updated.' : 'Project added to your profile.');
+    } catch (reason) {
+      showError(reason.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteProject(project) {
+    if (!window.confirm(`Delete “${project.title}” from your profile?`)) return;
+    setBusy(true);
+    try {
+      await api(`/api/candidates/projects/${project.id}`, { method: 'DELETE' });
+      setProjects((current) => current.filter((entry) => entry.id !== project.id));
+      setProjectModalOpen(false);
+      setProjectEditingId(null);
+      showMessage('Project deleted.');
+    } catch (reason) {
+      showError(reason.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleProjectDescription(projectId) {
+    setProjectExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  }
 
   function applyProfileSkillsFromAnalysis(result) {
     if (typeof result?.profileSkills !== 'string') return;
     setProfile((current) => current ? { ...current, skills: result.profileSkills } : current);
     setProfileForm((current) => ({ ...current, skills: result.profileSkills }));
-  }
-
-  function updateEducationHistory(level, field, value) {
-    setProfileForm((current) => {
-      const educationHistory = current.educationHistory || [];
-      const existing = educationHistory.find((entry) => entry.level === level) || {
-        level, qualification: '', institution: '', graduationYear: null
-      };
-      const updated = { ...existing, [field]: value };
-      const hasDetails = Boolean(updated.qualification?.trim() || updated.institution?.trim() || updated.graduationYear);
-      return {
-        ...current,
-        educationHistory: hasDetails
-          ? [...educationHistory.filter((entry) => entry.level !== level), updated]
-          : educationHistory.filter((entry) => entry.level !== level)
-      };
-    });
   }
 
   async function refreshProfileAfterAnalysis() {
@@ -725,7 +879,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     }
   }
 
-  async function analyzeResume() {
+  async function analyzeResume(returnToProfile = false) {
     if (analysisLoading) return;
     setBusy(true); setAnalysisLoading(true);
     try {
@@ -744,7 +898,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
         message = `Resume analysis is ready, but saved history could not be refreshed: ${historyError.message}`;
       }
       showMessage(message);
-      setView('resume');
+      setView(returnToProfile ? 'profile' : 'resume');
     } catch (e) { showError(e.message); } finally { setBusy(false); setAnalysisLoading(false); }
   }
 
@@ -791,7 +945,8 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     setBusy(true);
     try {
       const params = new URLSearchParams({ template: latexTemplate, ...(selectedJobId ? { jobId: selectedJobId } : {}) });
-      setLatexResume(await api(`/api/ai/resume/latex?${params}`, { method: 'POST' }));
+      const generated = await api(`/api/ai/resume/latex?${params}`, { method: 'POST' });
+      setLatexResume({ ...generated, latex: formatLatexSource(generated.latex) });
     } catch (e) { showError(e.message); }
     finally { setBusy(false); }
   }
@@ -1031,6 +1186,47 @@ function CandidateWorkspace({ initialView = 'overview' }) {
                 </div>
                 <button className="text-button completion-action" onClick={() => setView('profile')}>{profileNextSteps.length ? 'Complete your profile' : 'Review your profile'}</button>
               </section>
+              {profile && <section className="panel resume-profile-insights">
+                <div className="section-heading">
+                  <div><p className="eyebrow">RESUME ANALYSIS</p><h2>Resume details</h2><p className="muted-copy">Saved profile information and highlights from your resume.</p></div>
+                  <div className="resume-score-badge"><span>Resume score</span><strong>{profile.resumePath && dashboardResumeScore > 0 ? `${dashboardResumeScore}/100` : profile.resumePath ? 'Pending' : 'No resume'}</strong></div>
+                </div>
+                {dashboardHasResumeDetails ? <>
+                  {(profile.phone || profile.location || profile.experienceYears != null) && <div className="resume-detail-meta">
+                    {profile.phone && <div><span>Phone</span><strong>{profile.phone}</strong></div>}
+                    {profile.location && <div><span>Location</span><strong>{profile.location}</strong></div>}
+                    {profile.experienceYears != null && <div><span>Experience</span><strong>{profile.experienceYears}{profile.experienceYears >= 10 ? '+' : ''} years</strong></div>}
+                  </div>}
+                  {profile.professionalSummary && <div className="resume-detail-block"><h3>Professional summary</h3><p className="resume-summary-copy">{profile.professionalSummary}</p></div>}
+                  {dashboardSkills.length > 0 && <div className="resume-detail-block"><h3>Skills</h3><div className="resume-skill-list">{dashboardSkills.slice(0, 8).map((skill) => <span key={skill}>{skill}</span>)}{dashboardSkills.length > 8 && <span>+{dashboardSkills.length - 8} more</span>}</div></div>}
+                  {dashboardEducation.length > 0 && <div className="resume-detail-block"><h3>Education</h3><div className="resume-education-list">
+                    {dashboardEducation.map((entry, index) => {
+                      const levelLabel = EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification';
+                      return <div className="resume-education-row" key={`${entry.level || 'legacy'}-${entry.graduationYear || index}`}>
+                        <strong>{entry.qualification || levelLabel}</strong>
+                        <span>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || levelLabel}</span>
+                      </div>;
+                    })}
+                  </div></div>}
+                  {dashboardExperience && <div className="resume-detail-block"><h3>Experience details</h3><p className="resume-experience-copy">{dashboardExperience}</p></div>}
+                </> : <p className="empty-state">Upload and analyze your resume to see extracted skills, education, and experience here.</p>}
+                <button type="button" className="text-button" onClick={() => setView('resume')}>{profile.resumePath ? 'Open resume analysis' : 'Upload a resume'}</button>
+              </section>}
+              <section className="panel candidate-projects-dashboard">
+                <div className="section-heading">
+                  <div><h2>Projects</h2><p className="muted-copy">Showcase work you’ve built and links employers can explore.</p></div>
+                  <button type="button" className="text-button" onClick={() => setView('profile')}>Manage projects</button>
+                </div>
+                {projects.length ? projects.slice(0, 3).map((project) => (
+                  <article className="dashboard-project-row" key={project.id}>
+                    <div><strong>{project.title}</strong><p>{project.clientName} · {project.status === 'FINISHED' ? 'Finished' : 'In progress'}</p></div>
+                    <div className="project-link-actions">
+                      {project.liveDemoUrl && <a href={project.liveDemoUrl} target="_blank" rel="noreferrer"><i className="bi bi-box-arrow-up-right" aria-hidden="true" /> Live demo</a>}
+                      {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noreferrer"><i className="bi bi-github" aria-hidden="true" /> GitHub</a>}
+                    </div>
+                  </article>
+                )) : <div className="project-empty-state"><p>Add a project with a live demo or GitHub link to highlight your work.</p><button type="button" className="secondary-button compact-button" onClick={() => { setView('profile'); openProjectEditor(); }}>Add project</button></div>}
+              </section>
               <section className="panel"><div className="section-heading"><div><h2>Recommended jobs</h2><p className="muted-copy">Explore current openings that could be a good fit.</p></div><button className="text-button" onClick={() => setView('jobs')}>Browse all</button></div>
                 {jobs.slice(0, 4).map((job) => <CandidateJobCard key={job.id} job={job} onApply={() => { setApplyJob(job); setApplyMethod(profile?.resumePath ? 'WITH_RESUME' : 'MANUAL'); }} />)}
                 {!jobs.length && <p className="empty-state">There are no active jobs at the moment.</p>}
@@ -1042,7 +1238,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
                 <h2>{profile?.resumePath ? 'Your resume is uploaded' : 'Add your resume'}</h2>
                 <p>{profile?.resumePath ? 'Analyze your experience and use your resume when applying.' : 'Upload a PDF to unlock resume analysis and faster applications.'}</p>
                 {profile?.resumePath
-                  ? <div className="resume-status-actions"><button className="secondary-button compact-button" onClick={openResume}>View resume</button><button className="primary-button compact-button" onClick={analyzeResume} disabled={busy}>{busy ? 'Analyzing…' : 'Analyze'}</button></div>
+                  ? <div className="resume-status-actions"><button className="secondary-button compact-button" onClick={openResume}>View resume</button><button className="primary-button compact-button" onClick={() => analyzeResume()} disabled={busy}>{busy ? 'Analyzing…' : 'Analyze'}</button></div>
                   : <button className="primary-button compact-button" onClick={() => setView('resume')}>Upload resume</button>}
               </section>
               <section className="panel quick-actions-panel">
@@ -1081,19 +1277,52 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <div className="location-action-field"><span>Location services</span><button type="button" className="secondary-button compact-button" onClick={useCurrentLocation} disabled={locationLoading}>{locationLoading ? 'Finding location…' : 'Use my current location'}</button><small>Your browser asks permission before sharing your location.</small></div>
             <label>Years of experience<select value={profileForm.experienceYears ?? ''} onChange={e=>setProfileForm({...profileForm,experienceYears:e.target.value ? Number(e.target.value) : null})}><option value="">Not specified</option>{EXPERIENCE_YEAR_OPTIONS.map(years=><option key={years} value={years}>{years} {years===1?'year':'years'}</option>)}<option value="10">10+ years</option></select></label>
             <div className="full-width education-history-panel">
-              <div><h3>Education history</h3><p>Add the qualifications shown on your resume. Resume analysis fills missing entries automatically.</p></div>
-              <div className="education-history-grid">
-                {EDUCATION_HISTORY_LEVELS.map(([level, label]) => {
-                  const entry = profileForm.educationHistory?.find((item) => item.level === level) || {};
-                  return <section className="education-history-item" key={level}>
-                    <h4>{label}</h4>
-                    <label>Qualification<input value={entry.qualification || ''} onChange={(event) => updateEducationHistory(level, 'qualification', event.target.value)} placeholder="Qualification or stream" /></label>
-                    <label>School / institution<input value={entry.institution || ''} onChange={(event) => updateEducationHistory(level, 'institution', event.target.value)} placeholder="School, college, or university" /></label>
-                    <label>Graduation year<select value={entry.graduationYear ?? ''} onChange={(event) => updateEducationHistory(level, 'graduationYear', event.target.value ? Number(event.target.value) : null)}><option value="">Not specified</option>{GRADUATION_YEAR_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
-                  </section>;
-                })}
+              <div className="education-history-heading">
+                <div><h3>Education</h3><p>Keep each qualification as a clear profile card.</p></div>
+                <div className="education-section-actions">
+                  {profile?.resumePath && <button type="button" className="text-button" onClick={() => analyzeResume(true)} disabled={busy || analysisLoading}>{analysisLoading ? 'Analyzing…' : 'Fill from resume'}</button>}
+                  <button type="button" className="secondary-button compact-button" onClick={() => openEducationEditor()}>Add education</button>
+                </div>
+              </div>
+              <div className="education-profile-list">
+                {profileEducationEntries.map((entry) => <article className="education-profile-card" key={entry.level}>
+                  <div className="education-profile-copy">
+                    <span>{EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification'}</span>
+                    <h4>{entry.qualification || 'Qualification'}</h4>
+                    <p>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || 'Institution or year not added'}</p>
+                  </div>
+                  <button type="button" className="icon-action-button" aria-label={`Edit ${entry.qualification || 'education'}`} onClick={() => openEducationEditor(entry)}><i className="bi bi-pencil-square" aria-hidden="true" /></button>
+                </article>)}
+                {!profileEducationEntries.length && <p className="empty-state">No education added yet. Add your qualifications or fill them from your resume.</p>}
               </div>
             </div>
+            <section className="full-width profile-projects-section">
+              <div className="education-history-heading">
+                <div><h3>Projects</h3><p>Add projects from work or education and link a live demo and source code.</p></div>
+                <button type="button" className="text-button" onClick={() => openProjectEditor()}>Add project</button>
+              </div>
+              <div className="profile-project-list">
+                {projects.map((project) => {
+                  const expanded = projectExpandedIds.has(project.id);
+                  const description = project.description || '';
+                  const shortDescription = description.length > 230 && !expanded ? `${description.slice(0, 230).trimEnd()}…` : description;
+                  return <article className="profile-project-card" key={project.id}>
+                    <div className="profile-project-heading">
+                      <div><h4>{project.title}</h4><p>{project.clientName} · {project.taggedAs === 'EDUCATION' ? 'Education' : 'Work'} · {project.status === 'FINISHED' ? 'Finished' : 'In progress'}</p></div>
+                      <button type="button" className="icon-action-button" aria-label={`Edit ${project.title}`} onClick={() => openProjectEditor(project)}><i className="bi bi-pencil-square" aria-hidden="true" /></button>
+                    </div>
+                    <p className="profile-project-period">{[projectMonthLabel(project.startDate), projectMonthLabel(project.endDate) || (project.status === 'IN_PROGRESS' ? 'Present' : '')].filter(Boolean).join(' – ') || 'Dates not specified'}</p>
+                    <p className="profile-project-description">{shortDescription}</p>
+                    {description.length > 230 && <button type="button" className="text-button read-more-project" onClick={() => toggleProjectDescription(project.id)}>{expanded ? 'Read less' : 'Read more'}</button>}
+                    <div className="project-link-actions">
+                      {project.liveDemoUrl && <a href={project.liveDemoUrl} target="_blank" rel="noreferrer"><i className="bi bi-box-arrow-up-right" aria-hidden="true" /> Live demo</a>}
+                      {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noreferrer"><i className="bi bi-github" aria-hidden="true" /> GitHub</a>}
+                    </div>
+                  </article>;
+                })}
+                {!projects.length && <p className="empty-state">No projects yet. Add a project to show employers what you’ve built.</p>}
+              </div>
+            </section>
             <label className="full-width">Skills<input value={profileForm.skills || ''} onChange={e=>setProfileForm({...profileForm,skills:e.target.value})} placeholder="Java, React, SQL" /></label>
             <div className="full-width profile-ai-field"><div><label htmlFor="candidate-experience">Experience details</label>{analysis?.workExperience?.length > 0 && <button type="button" className="text-button" onClick={() => setProfileForm((current) => ({ ...current, experience: analysis.workExperience.join('\n') }))}>Use resume details</button>}</div><textarea id="candidate-experience" rows="3" value={profileForm.experience || ''} onChange={e=>setProfileForm({...profileForm,experience:e.target.value})} /></div>
             <div className="full-width profile-ai-field"><div><label htmlFor="candidate-summary">Professional summary</label>{analysis?.professionalSummary && <button type="button" className="text-button" onClick={() => setProfileForm((current) => ({ ...current, professionalSummary: analysis.professionalSummary }))}>Use AI summary</button>}</div><textarea id="candidate-summary" rows="4" value={profileForm.professionalSummary || ''} onChange={e=>setProfileForm({...profileForm,professionalSummary:e.target.value})} /></div>
@@ -1142,7 +1371,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             {profile?.resumePath && <button className="text-button" onClick={openResume}>View current resume</button>}
           </section>
           <section className="panel">
-            <div className="section-heading"><div><h2>Resume insights</h2><p className="muted-copy">Automated feedback based on the content of your actual resume.</p></div><button className="primary-button compact-button" onClick={analyzeResume} disabled={!profile?.resumePath || analysisLoading}>{analysisLoading ? 'Analyzing…' : analysis ? 'Refresh analysis' : 'Analyze resume'}</button></div>
+            <div className="section-heading"><div><h2>Resume insights</h2><p className="muted-copy">Automated feedback based on the content of your actual resume.</p></div><button className="primary-button compact-button" onClick={() => analyzeResume()} disabled={!profile?.resumePath || analysisLoading}>{analysisLoading ? 'Analyzing…' : analysis ? 'Refresh analysis' : 'Analyze resume'}</button></div>
             {!profile?.resumePath && <p className="empty-state">Upload your PDF to enable resume analysis.</p>}
             {analysis && <ResumeAnalysisDashboard data={analysis} />}
             {!analysis && analysisHistory.length > 0 && <ResumeAnalysisDashboard data={{ resumeQualityScore: analysisHistory[0].resumeScore, technicalSkills: analysisHistory[0].extractedSkills, strengths: analysisHistory[0].strengths, recommendedImprovements: analysisHistory[0].suggestions, weaknesses: analysisHistory[0].weaknesses }} />}
@@ -1275,6 +1504,43 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
         {view === 'chat' && <ChatDesk role="CANDIDATE" />}
       </section>
+
+      {educationModalOpen && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setEducationModalOpen(false); }}>
+        <section className="apply-modal education-edit-modal" role="dialog" aria-modal="true" aria-labelledby="education-edit-title">
+          <button type="button" className="modal-close" aria-label="Close" onClick={() => setEducationModalOpen(false)}>×</button>
+          <p className="eyebrow">PROFILE EDUCATION</p><h2 id="education-edit-title">Education</h2>
+          <label>Education level<select value={educationForm.level} onChange={(event) => setEducationForm({ ...educationForm, level: event.target.value })}>{EDUCATION_HISTORY_LEVELS.map(([level, label]) => <option key={level} value={level}>{label}</option>)}</select></label>
+          <label>Qualification<input value={educationForm.qualification} onChange={(event) => setEducationForm({ ...educationForm, qualification: event.target.value })} placeholder="e.g. B.Tech in Computer Science" /></label>
+          <label>School / institution<input value={educationForm.institution} onChange={(event) => setEducationForm({ ...educationForm, institution: event.target.value })} placeholder="School, college, or university" /></label>
+          <label>Graduation year<select value={educationForm.graduationYear} onChange={(event) => setEducationForm({ ...educationForm, graduationYear: event.target.value })}><option value="">Not specified</option>{GRADUATION_YEAR_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+          <div className="form-actions"><button type="button" className="primary-button compact-button" onClick={saveEducationEntry}>Save education</button><button type="button" className="secondary-button compact-button" onClick={() => setEducationModalOpen(false)}>Cancel</button></div>
+          <p className="muted-copy">After saving this entry, select “Save profile” to persist all profile changes.</p>
+        </section>
+      </div>}
+
+      {projectModalOpen && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !busy) setProjectModalOpen(false); }}>
+        <form className="apply-modal project-edit-modal" role="dialog" aria-modal="true" aria-labelledby="project-edit-title" onSubmit={saveProject}>
+          <button type="button" className="modal-close" aria-label="Close" disabled={busy} onClick={() => setProjectModalOpen(false)}>×</button>
+          <p className="eyebrow">CANDIDATE PROJECT</p><h2 id="project-edit-title">{projectEditingId ? 'Edit project' : 'Add project'}</h2>
+          <p className="muted-copy">Show what you built and help employers open your live work or source code.</p>
+          <div className="form-grid">
+            <label className="full-width">Project title *<input maxLength="180" required value={projectForm.title} onChange={(event) => setProjectForm({ ...projectForm, title: event.target.value })} placeholder="e.g. Workforce Management System" /></label>
+            <label>Tag this project<select value={projectForm.taggedAs} onChange={(event) => setProjectForm({ ...projectForm, taggedAs: event.target.value })}><option value="WORK">Employment</option><option value="EDUCATION">Education</option></select></label>
+            <label>Client / organization *<input maxLength="180" required value={projectForm.clientName} onChange={(event) => setProjectForm({ ...projectForm, clientName: event.target.value })} placeholder="e.g. Personal project or company" /></label>
+            <label>Project status<select value={projectForm.status} onChange={(event) => setProjectForm({ ...projectForm, status: event.target.value })}><option value="IN_PROGRESS">In progress</option><option value="FINISHED">Finished</option></select></label>
+            <label>Worked from<input type="month" value={projectForm.startDate} onChange={(event) => setProjectForm({ ...projectForm, startDate: event.target.value })} /></label>
+            <label>Worked to<input type="month" value={projectForm.endDate} onChange={(event) => setProjectForm({ ...projectForm, endDate: event.target.value })} disabled={projectForm.status === 'IN_PROGRESS'} /></label>
+            <label className="full-width">Project details *<textarea rows="5" maxLength="10000" required value={projectForm.description} onChange={(event) => setProjectForm({ ...projectForm, description: event.target.value })} placeholder="Describe the goal, your contribution, and the technology used." /></label>
+            <label className="full-width">Live demo URL<input type="url" maxLength="2048" value={projectForm.liveDemoUrl} onChange={(event) => setProjectForm({ ...projectForm, liveDemoUrl: event.target.value })} placeholder="https://your-live-project.example" /></label>
+            <label className="full-width">GitHub repository URL<input type="url" maxLength="2048" value={projectForm.githubUrl} onChange={(event) => setProjectForm({ ...projectForm, githubUrl: event.target.value })} placeholder="https://github.com/username/repository" /></label>
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="primary-button compact-button" disabled={busy}>{busy ? 'Saving…' : projectEditingId ? 'Save changes' : 'Add project'}</button>
+            {projectEditingId && <button type="button" className="danger-button compact-button" disabled={busy} onClick={() => { const project = projects.find((entry) => entry.id === projectEditingId); if (project) void deleteProject(project); }}>Delete project</button>}
+            <button type="button" className="secondary-button compact-button" disabled={busy} onClick={() => setProjectModalOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      </div>}
 
       {applyJob && <div className="modal-backdrop" role="presentation" onClick={(event)=>{if(event.target===event.currentTarget)setApplyJob(null);}}>
         <section className="apply-modal" role="dialog" aria-modal="true" aria-labelledby="apply-title">
@@ -1434,7 +1700,9 @@ function LatexResumeEditor({ latexResume, setLatexResume, template }) {
   const [saved, setSaved] = useState(false);
   const [exportingDocx, setExportingDocx] = useState(false);
   const [exportError, setExportError] = useState('');
+  const lineNumbersRef = useRef(null);
   const previewBlocks = useMemo(() => parseLatexResume(latexResume.latex), [latexResume.latex]);
+  const codeLineCount = latexResume.latex.split(/\r\n?|\n/).length;
 
   function saveSource() {
     localStorage.setItem('smarthire_latex_resume', JSON.stringify({ template, latex: latexResume.latex, savedAt: new Date().toISOString() }));
@@ -1472,6 +1740,7 @@ function LatexResumeEditor({ latexResume, setLatexResume, template }) {
 
   return <section className="latex-result">
     <div className="latex-editor-toolbar"><div><span className="latex-live-dot" /> OVERLEAF STYLE EDITOR <span className="latex-template-tag">{template}</span></div><div className="latex-editor-actions">
+      <button type="button" className="secondary-button compact-button" onClick={()=>setLatexResume({...latexResume,latex:formatLatexSource(latexResume.latex)})}>Format code</button>
       <button type="button" className="secondary-button compact-button" onClick={()=>navigator.clipboard.writeText(latexResume.latex)}>Copy code</button>
       <button type="button" className="secondary-button compact-button" onClick={savePdf}>Save as PDF</button>
       <button type="button" className="secondary-button compact-button" onClick={downloadDocx} disabled={exportingDocx}>{exportingDocx ? 'Creating DOCX…' : 'Download DOCX'}</button>
@@ -1480,7 +1749,7 @@ function LatexResumeEditor({ latexResume, setLatexResume, template }) {
     </div></div>
     {exportError && <p className="latex-export-error" role="alert">{exportError}</p>}
     <div className="latex-workspace">
-      <div className="latex-code-pane"><div className="latex-pane-title"><span>resume.tex</span><span>Editing source</span></div><textarea aria-label="Editable LaTeX source" value={latexResume.latex} onChange={e=>setLatexResume({...latexResume,latex:e.target.value})} spellCheck="false" /></div>
+      <div className="latex-code-pane"><div className="latex-pane-title"><span>resume.tex</span><span>{codeLineCount} lines · editable</span></div><div className="latex-code-editor"><pre className="latex-line-numbers" ref={lineNumbersRef} aria-hidden="true">{Array.from({ length: codeLineCount }, (_, index) => index + 1).join('\n')}</pre><textarea className="latex-source-input" aria-label="Editable LaTeX source" value={latexResume.latex} onChange={e=>setLatexResume({...latexResume,latex:e.target.value})} onScroll={e=>{if(lineNumbersRef.current)lineNumbersRef.current.scrollTop=e.currentTarget.scrollTop;}} spellCheck="false" /></div></div>
       <div className="latex-preview-pane"><div className="latex-pane-title"><span>Resume preview</span><span>Live preview</span></div>
         <div className="latex-preview-scroll">
           {previewBlocks.length ? <article className="resume-paper" aria-label="Generated resume preview">
@@ -1670,6 +1939,42 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
     } catch (e) {
       setError(e.message);
     }
+  }
+
+  async function publishChatJobDraft(draft) {
+    if (!draft?.readyToPost || !draft.title?.trim() || !draft.description?.trim()) {
+      throw new Error('The job needs a title and description before it can be posted.');
+    }
+
+    setWarning('');
+    const posted = await api('/api/jobs', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: draft.title.trim(),
+        description: draft.description.trim(),
+        requiredSkills: draft.requiredSkills || '',
+        qualification: draft.qualification || 'Any qualification',
+        experience: draft.experience || '0 years',
+        location: draft.location || '',
+        employmentType: draft.employmentType || 'Full time',
+        salaryRange: draft.salaryRange || 'Not disclosed',
+        applicationDeadline: draft.applicationDeadline || null
+      })
+    });
+
+    setEditingId(null);
+    setShowForm(false);
+    setForm(emptyJobForm());
+    setView('jobs');
+    setNotice(`${posted.title} was posted. You can edit or manage it below.`);
+    setError('');
+    try {
+      await loadJobs();
+      setStats(await api('/api/analytics/recruiter'));
+    } catch (refreshError) {
+      setWarning(`The job was posted, but the list could not refresh: ${refreshError.message}`);
+    }
+    return posted;
   }
 
   async function toggleJob(job) {
@@ -1947,7 +2252,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
           );})}</div> : <p className="empty-state">No applications received for this job yet.</p>}
         </section>}
 
-        {view === 'chat' && <ChatDesk role="RECRUITER" />}
+        {view === 'chat' && <ChatDesk role="RECRUITER" onPublishJobDraft={publishChatJobDraft} />}
       </section>
       {scheduleApplication && <div className="modal-backdrop" role="presentation" onClick={(event)=>{if(event.target===event.currentTarget && !scheduling)setScheduleApplication(null);}}>
         <form className="apply-modal interview-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-interview-title" onSubmit={submitInterviewSchedule}>

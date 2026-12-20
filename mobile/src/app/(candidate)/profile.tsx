@@ -3,10 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
-import type { CandidateEducation, CandidateProfile, EducationLevel } from '@/lib/models';
+import type { CandidateEducation, CandidateProfile, CandidateProject, EducationLevel } from '@/lib/models';
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, ChoiceField, Field, LoadingState, Notice, Screen, SectionTitle } from '@/components/ui';
 import { PhoneField } from '@/components/PhoneField';
@@ -61,6 +61,12 @@ const EDUCATION_LEVELS: { level: EducationLevel; label: string }[] = [
   { level: 'DOCTORATE', label: 'Doctorate' },
   { level: 'OTHER', label: 'Other qualification' },
 ];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function projectMonthLabel(value: string | null) {
+  if (!value) return '';
+  const [year, month] = value.split('-');
+  return `${MONTH_NAMES[Number(month) - 1] || month} ${year}`;
+}
 
 async function uploadAsset(uri: string, name: string, type: string, endpoint: string) {
   const form = new FormData();
@@ -81,6 +87,20 @@ async function uploadAsset(uri: string, name: string, type: string, endpoint: st
 export default function CandidateProfileScreen() {
   const { session, logout } = useAuth();
   const [profile, setProfile] = useState<CandidateProfile>(emptyProfile);
+  const [projects, setProjects] = useState<CandidateProject[]>([]);
+  const [projectForm, setProjectForm] = useState({
+    title: '', taggedAs: 'WORK' as CandidateProject['taggedAs'], clientName: '',
+    status: 'IN_PROGRESS' as CandidateProject['status'], startDate: '', endDate: '',
+    description: '', liveDemoUrl: '', githubUrl: '',
+  });
+  const [projectEditingId, setProjectEditingId] = useState<number | null>(null);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [expandedProjectIds, setExpandedProjectIds] = useState<Set<number>>(() => new Set());
+  const [educationForm, setEducationForm] = useState({
+    level: 'TENTH' as EducationLevel, qualification: '', institution: '', graduationYear: '',
+  });
+  const [educationModalOpen, setEducationModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -95,11 +115,15 @@ export default function CandidateProfileScreen() {
   const loadProfile = useCallback(async () => {
     setLoading(true);
     try {
-      const loaded = await apiJson<CandidateProfile>('/api/candidates/profile');
+      const [loaded, savedProjects] = await Promise.all([
+        apiJson<CandidateProfile>('/api/candidates/profile'),
+        apiJson<CandidateProject[]>('/api/candidates/projects'),
+      ]);
       setProfile({
         ...loaded,
         educationHistory: loaded.educationHistory || [],
       });
+      setProjects(savedProjects);
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load your profile.');
@@ -116,20 +140,154 @@ export default function CandidateProfileScreen() {
     setProfile((current) => ({ ...current, [key]: value }));
   }
 
-  function updateEducation(level: EducationLevel, field: keyof CandidateEducation, value: string | number | null) {
-    setProfile((current) => {
-      const educationHistory = current.educationHistory || [];
-      const existing = educationHistory.find((entry) => entry.level === level) || {
-        level, qualification: '', institution: '', graduationYear: null,
-      };
-      const updated = { ...existing, [field]: value };
-      const hasDetails = Boolean(updated.qualification?.trim() || updated.institution?.trim() || updated.graduationYear);
-      return {
-        ...current,
-        educationHistory: hasDetails
-          ? [...educationHistory.filter((entry) => entry.level !== level), updated]
-          : educationHistory.filter((entry) => entry.level !== level),
-      };
+  function openEducationEditor(entry?: CandidateEducation) {
+    setEducationForm({
+      level: entry?.level || 'TENTH',
+      qualification: entry?.qualification || '',
+      institution: entry?.institution || '',
+      graduationYear: entry?.graduationYear?.toString() || '',
+    });
+    setEducationModalOpen(true);
+    setError('');
+  }
+
+  function saveEducationEntry() {
+    const updated: CandidateEducation = {
+      level: educationForm.level,
+      qualification: educationForm.qualification.trim() || null,
+      institution: educationForm.institution.trim() || null,
+      graduationYear: educationForm.graduationYear ? Number(educationForm.graduationYear) : null,
+    };
+    if (!updated.qualification && !updated.institution && updated.graduationYear == null) {
+      setError('Add a qualification, institution, or graduation year first.');
+      return;
+    }
+    setProfile((current) => ({
+      ...current,
+      educationHistory: [
+        ...(current.educationHistory || []).filter((entry) => entry.level !== updated.level),
+        updated,
+      ],
+    }));
+    setEducationModalOpen(false);
+    setNotice('Education added. Save your profile to keep this change.');
+    setError('');
+  }
+
+  function openProjectEditor(project?: CandidateProject) {
+    setProjectEditingId(project?.id ?? null);
+    setProjectForm(project ? {
+      title: project.title,
+      taggedAs: project.taggedAs,
+      clientName: project.clientName,
+      status: project.status,
+      startDate: project.startDate || '',
+      endDate: project.endDate || '',
+      description: project.description,
+      liveDemoUrl: project.liveDemoUrl || '',
+      githubUrl: project.githubUrl || '',
+    } : {
+      title: '', taggedAs: 'WORK', clientName: '', status: 'IN_PROGRESS',
+      startDate: '', endDate: '', description: '', liveDemoUrl: '', githubUrl: '',
+    });
+    setProjectModalOpen(true);
+    setError('');
+  }
+
+  async function saveProject() {
+    if (!projectForm.title.trim() || !projectForm.clientName.trim() || !projectForm.description.trim()) {
+      setError('Add a project title, client, and project details.');
+      return;
+    }
+    if (projectForm.startDate && !/^\d{4}-(0[1-9]|1[0-2])$/.test(projectForm.startDate)) {
+      setError('Use YYYY-MM for the project start date.');
+      return;
+    }
+    if (projectForm.endDate && !/^\d{4}-(0[1-9]|1[0-2])$/.test(projectForm.endDate)) {
+      setError('Use YYYY-MM for the project end date.');
+      return;
+    }
+    if (projectForm.startDate && projectForm.endDate && projectForm.endDate < projectForm.startDate) {
+      setError('The project end date must be on or after the start date.');
+      return;
+    }
+    for (const [label, value] of [['Live demo', projectForm.liveDemoUrl], ['GitHub', projectForm.githubUrl]]) {
+      if (!value) continue;
+      try {
+        const url = new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error();
+      } catch {
+        setError(`${label} link must be a valid http or https URL.`);
+        return;
+      }
+    }
+
+    setProjectSaving(true);
+    setError('');
+    try {
+      const saved = await apiJson<CandidateProject>(
+        projectEditingId ? `/api/candidates/projects/${projectEditingId}` : '/api/candidates/projects',
+        {
+          method: projectEditingId ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            ...projectForm,
+            title: projectForm.title.trim(),
+            clientName: projectForm.clientName.trim(),
+            description: projectForm.description.trim(),
+            startDate: projectForm.startDate || null,
+            endDate: projectForm.endDate || null,
+            liveDemoUrl: projectForm.liveDemoUrl.trim() || null,
+            githubUrl: projectForm.githubUrl.trim() || null,
+          }),
+        },
+      );
+      setProjects((current) => projectEditingId
+        ? current.map((project) => project.id === saved.id ? saved : project)
+        : [saved, ...current]);
+      setProjectModalOpen(false);
+      setProjectEditingId(null);
+      setNotice(projectEditingId ? 'Project updated.' : 'Project added to your profile.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not save this project.');
+    } finally {
+      setProjectSaving(false);
+    }
+  }
+
+  function confirmDeleteProject(project: CandidateProject) {
+    Alert.alert('Delete project?', `“${project.title}” will be removed from your profile.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void apiJson<void>(`/api/candidates/projects/${project.id}`, { method: 'DELETE' })
+            .then(() => {
+              setProjects((current) => current.filter((entry) => entry.id !== project.id));
+              setProjectModalOpen(false);
+              setProjectEditingId(null);
+              setNotice('Project deleted.');
+            })
+            .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Could not delete this project.'));
+        },
+      },
+    ]);
+  }
+
+  async function openProjectLink(url: string) {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError('Could not open this project link on your device.');
+    }
+  }
+
+  function toggleProjectDescription(projectId: number) {
+    setExpandedProjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
     });
   }
 
@@ -267,7 +425,7 @@ export default function CandidateProfileScreen() {
       if (!response.ok) throw new Error(await responseErrorMessage(response));
       setProfile(await response.json() as CandidateProfile);
       setAnalysis(null);
-      setNotice('Your resume was uploaded and is ready to use when applying.');
+      setNotice('Resume uploaded. Analyze it to fill missing profile details.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not upload the resume.');
     } finally {
@@ -323,34 +481,33 @@ export default function CandidateProfileScreen() {
       </Card>
       <Card>
         <SectionTitle>Career details</SectionTitle>
-        <SectionTitle>Education history</SectionTitle>
-        <Text style={styles.educationHint}>Resume analysis fills missing details. You can review or correct each entry here.</Text>
-        {EDUCATION_LEVELS.map(({ level, label }) => {
-          const entry = profile.educationHistory?.find((item) => item.level === level);
-          return (
-            <View key={level} style={styles.educationGroup}>
-              <Text style={styles.educationTitle}>{label}</Text>
-              <Field
-                label="Qualification"
-                onChangeText={(value) => updateEducation(level, 'qualification', value)}
-                placeholder="Qualification or stream"
-                value={entry?.qualification || ''}
-              />
-              <Field
-                label="School / institution"
-                onChangeText={(value) => updateEducation(level, 'institution', value)}
-                placeholder="School, college, or university"
-                value={entry?.institution || ''}
-              />
-              <ChoiceField
-                label="Graduation year"
-                options={GRADUATION_YEAR_OPTIONS}
-                onChange={(value) => updateEducation(level, 'graduationYear', value ? Number(value) : null)}
-                value={entry?.graduationYear?.toString() || ''}
-              />
+        <View style={styles.educationHeading}>
+          <View style={styles.educationHeadingCopy}>
+            <Text style={styles.educationHeadingTitle}>Education</Text>
+            <Text style={styles.educationHint}>Keep each qualification as a clear profile card.</Text>
+          </View>
+          <Button compact variant="secondary" title="Add education" onPress={() => openEducationEditor()} />
+        </View>
+        {profile.resumePath ? (
+          <Button
+            compact
+            variant="secondary"
+            title={analyzing ? 'Analyzing resume…' : 'Fill from resume'}
+            onPress={() => void analyzeResume()}
+            loading={analyzing}
+            disabled={uploading}
+          />
+        ) : null}
+        {profile.educationHistory?.length ? profile.educationHistory.map((entry) => (
+          <View key={entry.level} style={styles.educationCard}>
+            <View style={styles.educationCardCopy}>
+              <Text style={styles.educationCardLevel}>{EDUCATION_LEVELS.find((item) => item.level === entry.level)?.label || 'Qualification'}</Text>
+              <Text style={styles.educationCardTitle}>{entry.qualification || 'Qualification'}</Text>
+              <Text style={styles.educationCardMeta}>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || 'Institution or year not added'}</Text>
             </View>
-          );
-        })}
+            <Button compact variant="text" title="Edit" onPress={() => openEducationEditor(entry)} />
+          </View>
+        )) : <Text style={styles.educationHint}>No education added yet. Add your qualifications or fill them from your resume.</Text>}
         <ChoiceField
           label="Years of experience"
           options={EXPERIENCE_YEAR_OPTIONS}
@@ -391,6 +548,39 @@ export default function CandidateProfileScreen() {
           />
         </View>
       </Card>
+      <Card style={styles.projectsCard}>
+        <View style={styles.projectHeading}>
+          <View style={styles.projectHeadingCopy}>
+            <SectionTitle>Projects</SectionTitle>
+            <Text style={styles.educationHint}>Showcase work and link employers to your live demo or source.</Text>
+          </View>
+          <Button compact title="Add project" onPress={() => openProjectEditor()} />
+        </View>
+        {projects.length ? projects.map((project) => {
+          const expanded = expandedProjectIds.has(project.id);
+          const description = project.description || '';
+          const shownDescription = description.length > 200 && !expanded ? `${description.slice(0, 200).trimEnd()}…` : description;
+          const period = [projectMonthLabel(project.startDate), projectMonthLabel(project.endDate) || (project.status === 'IN_PROGRESS' ? 'Present' : '')].filter(Boolean).join(' – ');
+          return (
+            <View key={project.id} style={styles.projectCard}>
+              <View style={styles.projectCardHeading}>
+                <View style={styles.projectCardCopy}>
+                  <Text style={styles.projectTitle}>{project.title}</Text>
+                  <Text style={styles.projectMeta}>{project.clientName} · {project.taggedAs === 'EDUCATION' ? 'Education' : 'Work'} · {project.status === 'FINISHED' ? 'Finished' : 'In progress'}</Text>
+                </View>
+                <Button compact variant="text" title="Edit" onPress={() => openProjectEditor(project)} />
+              </View>
+              <Text style={styles.projectMeta}>{period || 'Dates not specified'}</Text>
+              <Text style={styles.projectDescription}>{shownDescription}</Text>
+              {description.length > 200 ? <Button compact variant="text" title={expanded ? 'Read less' : 'Read more'} onPress={() => toggleProjectDescription(project.id)} /> : null}
+              <View style={styles.projectLinks}>
+                {project.liveDemoUrl ? <Button compact variant="secondary" title="Live demo" onPress={() => void openProjectLink(project.liveDemoUrl || '')} /> : null}
+                {project.githubUrl ? <Button compact variant="secondary" title="GitHub" onPress={() => void openProjectLink(project.githubUrl || '')} /> : null}
+              </View>
+            </View>
+          );
+        }) : <Text style={styles.educationHint}>No projects yet. Add one with a live demo or GitHub link.</Text>}
+      </Card>
       <Card>
         <SectionTitle>Profile documents</SectionTitle>
         <View style={styles.uploadRow}>
@@ -430,15 +620,94 @@ export default function CandidateProfileScreen() {
         {analysis ? <ResumeAnalysisCard analysis={analysis} /> : null}
       </Card>
       <Button title="Save profile" onPress={() => void saveProfile()} loading={saving} />
+      <Modal visible={educationModalOpen} animationType="slide" onRequestClose={() => setEducationModalOpen(false)}>
+        <Screen
+          title="Education"
+          subtitle="Add a qualification the same way it appears on your resume."
+          action={<Button compact variant="text" title="Cancel" onPress={() => setEducationModalOpen(false)} />}
+        >
+          {error ? <Notice message={error} /> : null}
+          <Card>
+            <ChoiceField
+              label="Education level"
+              options={EDUCATION_LEVELS.map(({ level, label }) => ({ label, value: level }))}
+              onChange={(value) => setEducationForm({ ...educationForm, level: value as EducationLevel })}
+              value={educationForm.level}
+            />
+            <Field label="Qualification" onChangeText={(value) => setEducationForm({ ...educationForm, qualification: value })} placeholder="e.g. B.Tech in Computer Science" value={educationForm.qualification} />
+            <Field label="School / institution" onChangeText={(value) => setEducationForm({ ...educationForm, institution: value })} placeholder="School, college, or university" value={educationForm.institution} />
+            <ChoiceField
+              label="Graduation year"
+              options={GRADUATION_YEAR_OPTIONS}
+              onChange={(value) => setEducationForm({ ...educationForm, graduationYear: value })}
+              value={educationForm.graduationYear}
+            />
+          </Card>
+          <Button title="Save education" onPress={saveEducationEntry} />
+          <Text style={styles.modalHint}>Select “Save profile” after this to persist your education changes.</Text>
+        </Screen>
+      </Modal>
+      <Modal visible={projectModalOpen} animationType="slide" onRequestClose={() => setProjectModalOpen(false)}>
+        <Screen
+          title={projectEditingId ? 'Edit project' : 'Add project'}
+          subtitle="Share what you built and link to your live demo or GitHub repository."
+          action={<Button compact variant="text" title="Cancel" onPress={() => setProjectModalOpen(false)} />}
+        >
+          {error ? <Notice message={error} /> : null}
+          <Card>
+            <Field label="Project title *" onChangeText={(value) => setProjectForm({ ...projectForm, title: value })} placeholder="e.g. Workforce Management System" value={projectForm.title} />
+            <ChoiceField
+              label="Tag this project"
+              options={[{ label: 'Employment', value: 'WORK' }, { label: 'Education', value: 'EDUCATION' }]}
+              onChange={(value) => setProjectForm({ ...projectForm, taggedAs: value as CandidateProject['taggedAs'] })}
+              value={projectForm.taggedAs}
+            />
+            <Field label="Client / organization *" onChangeText={(value) => setProjectForm({ ...projectForm, clientName: value })} placeholder="Personal project, college, or company" value={projectForm.clientName} />
+            <ChoiceField
+              label="Project status"
+              options={[{ label: 'In progress', value: 'IN_PROGRESS' }, { label: 'Finished', value: 'FINISHED' }]}
+              onChange={(value) => setProjectForm({ ...projectForm, status: value as CandidateProject['status'], endDate: value === 'IN_PROGRESS' ? '' : projectForm.endDate })}
+              value={projectForm.status}
+            />
+            <Field label="Worked from (YYYY-MM)" onChangeText={(value) => setProjectForm({ ...projectForm, startDate: value })} placeholder="2024-01" value={projectForm.startDate} />
+            {projectForm.status === 'FINISHED' ? <Field label="Worked to (YYYY-MM)" onChangeText={(value) => setProjectForm({ ...projectForm, endDate: value })} placeholder="2024-06" value={projectForm.endDate} /> : null}
+            <Field label="Project details *" multiline onChangeText={(value) => setProjectForm({ ...projectForm, description: value })} placeholder="Describe the goal, your contribution, and technology used." value={projectForm.description} />
+            <Field autoCapitalize="none" keyboardType="url" label="Live demo URL" onChangeText={(value) => setProjectForm({ ...projectForm, liveDemoUrl: value })} placeholder="https://your-live-project.example" value={projectForm.liveDemoUrl} />
+            <Field autoCapitalize="none" keyboardType="url" label="GitHub repository URL" onChangeText={(value) => setProjectForm({ ...projectForm, githubUrl: value })} placeholder="https://github.com/username/repository" value={projectForm.githubUrl} />
+          </Card>
+          <Button title={projectEditingId ? 'Save changes' : 'Add project'} onPress={() => void saveProject()} loading={projectSaving} />
+          {projectEditingId ? <Button variant="danger" title="Delete project" onPress={() => {
+            const project = projects.find((entry) => entry.id === projectEditingId);
+            if (project) confirmDeleteProject(project);
+          }} /> : null}
+        </Screen>
+      </Modal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   uploadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
-  educationHint: { marginTop: -7, color: colors.muted, fontSize: 11, lineHeight: 16 },
-  educationGroup: { gap: 8, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 15, backgroundColor: colors.background },
-  educationTitle: { color: colors.midnight, fontSize: 13, fontWeight: '800' },
+  educationHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  educationHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  educationHeadingCopy: { flex: 1, gap: 6 },
+  educationHeadingTitle: { color: colors.midnight, fontSize: 14, fontWeight: '900' },
+  educationCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 15, backgroundColor: colors.background },
+  educationCardCopy: { flex: 1, gap: 4 },
+  educationCardLevel: { color: colors.muted, fontSize: 10, fontWeight: '800' },
+  educationCardTitle: { color: colors.midnight, fontSize: 13, fontWeight: '900' },
+  educationCardMeta: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  projectsCard: { gap: 12 },
+  projectHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  projectHeadingCopy: { flex: 1, gap: 6 },
+  projectCard: { gap: 8, padding: 13, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.background },
+  projectCardHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  projectCardCopy: { flex: 1, gap: 4 },
+  projectTitle: { color: colors.midnight, fontSize: 14, fontWeight: '900' },
+  projectMeta: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  projectDescription: { color: colors.ink, fontSize: 12, lineHeight: 18 },
+  projectLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  modalHint: { paddingHorizontal: 12, color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   aiField: { gap: 4 },
   aiFieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   aiFieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },

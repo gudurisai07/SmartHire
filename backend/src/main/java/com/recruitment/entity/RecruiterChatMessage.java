@@ -20,6 +20,9 @@ public class RecruiterChatMessage {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String assistantMessage;
 
+    @Column(columnDefinition = "TEXT")
+    private String attachmentNames;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -30,5 +33,7 @@ public class RecruiterChatMessage {
     public void setUserMessage(String userMessage) { this.userMessage = userMessage; }
     public String getAssistantMessage() { return assistantMessage; }
     public void setAssistantMessage(String assistantMessage) { this.assistantMessage = assistantMessage; }
+    public String getAttachmentNames() { return attachmentNames; }
+    public void setAttachmentNames(String attachmentNames) { this.attachmentNames = attachmentNames; }
     public Instant getCreatedAt() { return createdAt; }
 }

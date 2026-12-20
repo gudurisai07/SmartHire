@@ -77,6 +77,66 @@ class GeminiServiceTest {
     }
 
     @Test
+    void chatSendsImageDocumentAndTextAttachmentsWithoutProviderStorage() throws Exception {
+        RestClient.Builder builder=RestClient.builder();
+        MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();
+        byte[] imageBytes = new byte[]{1, 2, 3};
+        byte[] pdfBytes = new byte[]{4, 5, 6};
+        server.expect(requestTo(INTERACTIONS_ENDPOINT))
+                .andExpect(jsonPath("$.store").value(false))
+                .andExpect(jsonPath("$.input[1].type").value("image"))
+                .andExpect(jsonPath("$.input[1].mime_type").value("image/png"))
+                .andExpect(jsonPath("$.input[1].data").value(Base64.getEncoder().encodeToString(imageBytes)))
+                .andExpect(jsonPath("$.input[2].type").value("document"))
+                .andExpect(jsonPath("$.input[2].mime_type").value("application/pdf"))
+                .andExpect(jsonPath("$.input[2].data").value(Base64.getEncoder().encodeToString(pdfBytes)))
+                .andExpect(jsonPath("$.input[3].type").value("text"))
+                .andExpect(jsonPath("$.input[3].text").value("Attached text file: notes.txt\nProject notes"))
+                .andRespond(withSuccess(mapper.writeValueAsString(
+                        Map.of("output_text", "The image and documents describe a project.")), MediaType.APPLICATION_JSON));
+        GeminiService service=new GeminiService("test-key", "test-model", "", mapper, builder.build());
+
+        assertEquals("The image and documents describe a project.", service.chat(
+                "Career assistant", List.of(), "Summarize these files.",
+                List.of(
+                        new GeminiService.ChatAttachment("chart.png", "image/png", imageBytes, null),
+                        new GeminiService.ChatAttachment("report.pdf", "application/pdf", pdfBytes, null),
+                        new GeminiService.ChatAttachment("notes.txt", "text/plain", null, "Project notes"))));
+        server.verify();
+    }
+
+    @Test
+    void recruiterJobDraftUsesAConstrainedSchemaAndReturnsOneOpening() throws Exception {
+        RestClient.Builder builder=RestClient.builder();
+        MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();
+        String generatedDraft=mapper.writeValueAsString(Map.of(
+                "title", "Backend Engineer",
+                "description", "Build and maintain backend services.",
+                "requiredSkills", "Java, Spring Boot",
+                "qualification", "",
+                "experience", "3+ years",
+                "location", "Hyderabad",
+                "employmentType", "Full time",
+                "salaryRange", "",
+                "applicationDeadline", "",
+                "clarificationQuestion", ""));
+        server.expect(requestTo(INTERACTIONS_ENDPOINT))
+                .andExpect(jsonPath("$.response_format.schema.properties.title.type").value("string"))
+                .andExpect(jsonPath("$.response_format.schema.properties.description.type").value("string"))
+                .andExpect(jsonPath("$.response_format.schema.properties.clarificationQuestion.type").value("string"))
+                .andExpect(jsonPath("$.input").value(org.hamcrest.Matchers.containsString("Hyderabad")))
+                .andRespond(withSuccess(mapper.writeValueAsString(Map.of("output_text", generatedDraft)),
+                        MediaType.APPLICATION_JSON));
+        GeminiService service=new GeminiService("test-key", "test-model", "", mapper, builder.build());
+
+        JsonNode result=service.createRecruiterJobDraft("Create a backend role in Hyderabad.");
+
+        assertEquals("Backend Engineer", result.path("title").asText());
+        assertEquals("Build and maintain backend services.", result.path("description").asText());
+        server.verify();
+    }
+
+    @Test
     void resumeAnalysisSchemaIncludesProfileDetailsAndStructuredEducation() throws Exception {
         RestClient.Builder builder=RestClient.builder();
         MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();

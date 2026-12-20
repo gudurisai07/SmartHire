@@ -12,6 +12,7 @@
     "@vitejs/plugin-react": "latest",
     "axios": "latest",
     "bootstrap": "latest",
+    "bootstrap-icons": "^1.13.2",
     "docx": "latest",
     "libphonenumber-js": "^1.13.18",
     "react": "latest",

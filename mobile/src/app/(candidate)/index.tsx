@@ -1,18 +1,29 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { Pressable, Text, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, Text, StyleSheet, View } from 'react-native';
 import { apiJson } from '@/lib/api';
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, LoadingState, Notice, Screen, SectionTitle } from '@/components/ui';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { colors } from '@/constants/theme';
-import type { Application, CandidateProfile, CandidateStats } from '@/lib/models';
+import type { Application, CandidateEducation, CandidateProfile, CandidateProject, CandidateStats } from '@/lib/models';
+
+const EDUCATION_LABELS: Record<CandidateEducation['level'], string> = {
+  TENTH: '10th / SSC',
+  INTERMEDIATE: 'Intermediate / 12th',
+  DIPLOMA: 'Diploma / ITI',
+  UNDERGRADUATE: 'Degree / B.Tech',
+  POSTGRADUATE: 'Master’s',
+  DOCTORATE: 'Doctorate',
+  OTHER: 'Other qualification',
+};
 
 export default function CandidateHome() {
   const { session, logout } = useAuth();
   const [stats, setStats] = useState<CandidateStats | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [projects, setProjects] = useState<CandidateProject[]>([]);
   const [profile, setProfile] = useState<CandidateProfile | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState('');
@@ -53,7 +64,14 @@ export default function CandidateHome() {
         setPhotoError('');
       })
       .catch((reason: unknown) => {
-        if (active) setPhotoError(reason instanceof Error ? reason.message : 'Could not load your profile photo.');
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not load profile details.');
+      });
+    apiJson<CandidateProject[]>('/api/candidates/projects')
+      .then((savedProjects) => {
+        if (active) setProjects(savedProjects);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not load your projects.');
       });
     return () => { active = false; };
   }, []));
@@ -73,6 +91,30 @@ export default function CandidateHome() {
   const profileCompletion = profile
     ? Math.round((profileItems.filter((value) => value != null && String(value).trim() !== '').length / profileItems.length) * 100)
     : 0;
+  const dashboardSkills = (profile?.skills || '')
+    .split(/[,;\n|]/)
+    .map((skill) => skill.trim())
+    .filter(Boolean);
+  const dashboardEducation: { key: string; title: string; detail: string }[] = [...(profile?.educationHistory || [])]
+    .filter((entry) => entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
+    .sort((left, right) => Object.keys(EDUCATION_LABELS).indexOf(left.level) - Object.keys(EDUCATION_LABELS).indexOf(right.level))
+    .map((entry) => ({
+      key: entry.level,
+      title: entry.qualification || EDUCATION_LABELS[entry.level],
+      detail: [entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || EDUCATION_LABELS[entry.level],
+    }));
+  if (!dashboardEducation.length && profile?.education) {
+    dashboardEducation.push({
+      key: 'legacy',
+      title: profile.education,
+      detail: profile.graduationYear ? `Graduated ${profile.graduationYear}` : 'Highest qualification',
+    });
+  }
+  const dashboardExperience = (profile?.experience || '').trim();
+  const dashboardHasResumeDetails = Boolean(
+    profile?.phone || profile?.location || profile?.experienceYears != null
+    || profile?.professionalSummary || dashboardSkills.length || dashboardEducation.length || dashboardExperience,
+  );
 
   if (loading && !stats) return <LoadingState />;
 
@@ -116,6 +158,90 @@ export default function CandidateHome() {
         <Text style={styles.profileHint}>Resume analysis can fill missing skills, education, experience, and summary details.</Text>
         <Button compact title={profile?.resumePath ? 'Review profile and resume' : 'Complete your profile'} icon="person" onPress={() => router.push('/(candidate)/profile')} />
       </Card>
+      {profile ? (
+        <Card style={styles.resumeInsights}>
+          <View style={styles.resumeInsightsHeading}>
+            <View style={styles.resumeInsightsTitle}>
+              <Text style={styles.profileEyebrow}>RESUME & PROFILE DETAILS</Text>
+              <Text style={styles.profileTitle}>Your extracted information</Text>
+            </View>
+            <View style={styles.resumeScore}>
+              <Text style={styles.resumeScoreLabel}>Resume score</Text>
+              <Text style={styles.resumeScoreValue}>
+                {profile.resumePath
+                  ? stats?.resumeAnalysisScore ? `${stats.resumeAnalysisScore}/100` : 'Pending'
+                  : 'No resume'}
+              </Text>
+            </View>
+          </View>
+          {dashboardHasResumeDetails ? (
+            <View style={styles.resumeDetails}>
+              {profile.phone || profile.location || profile.experienceYears != null ? (
+                <View style={styles.resumeMeta}>
+                  {profile.phone ? <View style={styles.resumeMetaItem}><Text style={styles.resumeMetaLabel}>Phone</Text><Text style={styles.resumeMetaValue}>{profile.phone}</Text></View> : null}
+                  {profile.location ? <View style={styles.resumeMetaItem}><Text style={styles.resumeMetaLabel}>Location</Text><Text style={styles.resumeMetaValue}>{profile.location}</Text></View> : null}
+                  {profile.experienceYears != null ? <View style={styles.resumeMetaItem}><Text style={styles.resumeMetaLabel}>Experience</Text><Text style={styles.resumeMetaValue}>{profile.experienceYears}{profile.experienceYears >= 10 ? '+' : ''} years</Text></View> : null}
+                </View>
+              ) : null}
+              {profile.professionalSummary ? (
+                <View style={styles.resumeBlock}>
+                  <Text style={styles.resumeBlockTitle}>Professional summary</Text>
+                  <Text numberOfLines={3} style={styles.resumeBody}>{profile.professionalSummary}</Text>
+                </View>
+              ) : null}
+              {dashboardSkills.length ? (
+                <View style={styles.resumeBlock}>
+                  <Text style={styles.resumeBlockTitle}>Skills</Text>
+                  <View style={styles.skillPills}>
+                    {dashboardSkills.slice(0, 8).map((skill) => <Text key={skill} style={styles.skillPill}>{skill}</Text>)}
+                    {dashboardSkills.length > 8 ? <Text style={styles.skillPill}>+{dashboardSkills.length - 8} more</Text> : null}
+                  </View>
+                </View>
+              ) : null}
+              {dashboardEducation.length ? (
+                <View style={styles.resumeBlock}>
+                  <Text style={styles.resumeBlockTitle}>Education</Text>
+                  {dashboardEducation.map((entry) => (
+                    <View key={entry.key} style={styles.educationRow}>
+                      <Text style={styles.educationName}>{entry.title}</Text>
+                      <Text style={styles.resumeBody}>{entry.detail}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {dashboardExperience ? (
+                <View style={styles.resumeBlock}>
+                  <Text style={styles.resumeBlockTitle}>Experience details</Text>
+                  <Text numberOfLines={4} style={styles.resumeBody}>{dashboardExperience}</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={styles.profileHint}>Upload and analyze your resume to see extracted skills, education, and experience here.</Text>
+          )}
+          <Button compact variant="secondary" title={profile.resumePath ? 'Review resume details' : 'Add resume details'} icon="file-earmark-check" onPress={() => router.push('/(candidate)/profile')} />
+        </Card>
+      ) : null}
+      <SectionTitle>Projects</SectionTitle>
+      {projects.length ? projects.slice(0, 3).map((project) => (
+        <Card key={project.id} style={styles.projectCard}>
+          <View style={styles.projectHeading}>
+            <Text style={styles.projectTitle}>{project.title}</Text>
+            <Text style={styles.projectStatus}>{project.status === 'FINISHED' ? 'FINISHED' : 'IN PROGRESS'}</Text>
+          </View>
+          <Text style={styles.projectMeta}>{project.clientName} · {project.taggedAs === 'EDUCATION' ? 'Education' : 'Work'}</Text>
+          <Text numberOfLines={3} style={styles.projectDescription}>{project.description}</Text>
+          <View style={styles.projectLinks}>
+            {project.liveDemoUrl ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(project.liveDemoUrl || '').catch(() => setError('Could not open this live demo.'))}><Text style={styles.projectLink}>Live demo ↗</Text></Pressable> : null}
+            {project.githubUrl ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(project.githubUrl || '').catch(() => setError('Could not open this GitHub link.'))}><Text style={styles.projectLink}>GitHub ↗</Text></Pressable> : null}
+          </View>
+        </Card>
+      )) : (
+        <Card style={styles.projectEmpty}>
+          <Text style={styles.empty}>Add your projects, live demos, and GitHub repositories to your profile.</Text>
+        </Card>
+      )}
+      <Button compact variant="secondary" title={projects.length ? 'Manage projects' : 'Add project'} onPress={() => router.push('/(candidate)/profile')} />
       <SectionTitle>Quick actions</SectionTitle>
       <View style={styles.quickActions}>
         <QuickAction
@@ -139,7 +265,7 @@ export default function CandidateHome() {
         <QuickAction
           icon="chat-dots"
           title="Career assistant"
-          subtitle="Ask Gemini"
+          subtitle="Ask SmartHire AI"
           onPress={() => router.push('/(candidate)/chat')}
         />
       </View>
@@ -231,6 +357,33 @@ const styles = StyleSheet.create({
   progressTrack: { height: 8, overflow: 'hidden', borderRadius: 8, backgroundColor: colors.line },
   progressFill: { height: '100%', borderRadius: 8, backgroundColor: colors.green },
   profileHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  resumeInsights: { gap: 13 },
+  projectCard: { gap: 9 },
+  projectHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  projectTitle: { flex: 1, color: colors.midnight, fontSize: 14, fontWeight: '800' },
+  projectStatus: { color: colors.green, fontSize: 9, fontWeight: '900' },
+  projectMeta: { color: colors.muted, fontSize: 11 },
+  projectDescription: { color: colors.ink, fontSize: 12, lineHeight: 18 },
+  projectLinks: { flexDirection: 'row', gap: 14 },
+  projectLink: { color: colors.green, fontSize: 12, fontWeight: '800' },
+  projectEmpty: { paddingVertical: 15 },
+  resumeInsightsHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  resumeInsightsTitle: { flex: 1, gap: 4 },
+  resumeScore: { alignItems: 'flex-end', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.limeSoft },
+  resumeScoreLabel: { color: colors.muted, fontSize: 9, fontWeight: '700' },
+  resumeScoreValue: { color: colors.green, fontSize: 12, fontWeight: '900' },
+  resumeDetails: { gap: 13 },
+  resumeMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  resumeMetaItem: { flexGrow: 1, minWidth: '42%', gap: 3, padding: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.background },
+  resumeMetaLabel: { color: colors.muted, fontSize: 10, fontWeight: '700' },
+  resumeMetaValue: { color: colors.midnight, fontSize: 12, fontWeight: '700' },
+  resumeBlock: { gap: 6 },
+  resumeBlockTitle: { color: colors.midnight, fontSize: 12, fontWeight: '900' },
+  resumeBody: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  skillPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  skillPill: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: colors.limeSoft, color: colors.green, fontSize: 10, fontWeight: '700' },
+  educationRow: { gap: 2, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.line },
+  educationName: { color: colors.ink, fontSize: 12, fontWeight: '800' },
   quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   quickAction: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: 13, justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.paper },
   quickActionPressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },

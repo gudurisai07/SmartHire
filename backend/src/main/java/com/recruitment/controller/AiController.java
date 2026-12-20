@@ -118,6 +118,7 @@ public class AiController {
 
         List<CandidateEducation> mergedEducation = mergeEducationHistory(
                 existingEducationHistory(candidate), result.path("educationHistory"));
+        mergedEducation = mergeEducationHistory(mergedEducation, result.path("education"));
         if (!sameEducationHistory(candidate.getEducationHistory(), mergedEducation)) {
             candidate.setEducationHistory(mergedEducation);
             changed = true;
@@ -144,25 +145,34 @@ public class AiController {
             byLevel.put(entry.getLevel(), new CandidateEducation(entry.getLevel(), entry.getQualification(),
                     entry.getInstitution(), entry.getGraduationYear()));
         }
-        if (analyzed != null && analyzed.isArray()) {
-            for (JsonNode entry : analyzed) {
-                String level = educationLevel(text(entry.path("level")));
-                String qualification = trimToNull(text(entry.path("qualification")), 180);
-                String institution = trimToNull(text(entry.path("institution")), 240);
-                Integer year = parseGraduationYear(text(entry.path("graduationYear")));
-                if (qualification == null && institution == null && year == null) continue;
-
-                CandidateEducation current = byLevel.get(level);
-                if (current == null) {
-                    byLevel.put(level, new CandidateEducation(level, qualification, institution, year));
-                    continue;
-                }
-                if (isBlank(current.getQualification())) current.setQualification(qualification);
-                if (isBlank(current.getInstitution())) current.setInstitution(institution);
-                if (current.getGraduationYear() == null) current.setGraduationYear(year);
-            }
-        }
+        if (analyzed != null && analyzed.isArray()) analyzed.forEach(entry -> mergeEducationEntry(byLevel, entry));
+        else if (analyzed != null && analyzed.isTextual()) mergeEducationEntry(byLevel, analyzed);
         return new ArrayList<>(byLevel.values());
+    }
+
+    private void mergeEducationEntry(Map<String, CandidateEducation> byLevel, JsonNode entry) {
+        String rawValue = entry.isTextual() ? text(entry) : "";
+        String qualification = trimToNull(entry.isObject()
+                ? firstNonBlank(text(entry.path("qualification")), text(entry.path("degree")))
+                : rawValue, 180);
+        String institution = entry.isObject() ? trimToNull(text(entry.path("institution")), 240) : null;
+        String levelValue = entry.isObject() ? text(entry.path("level")) : "";
+        if (isBlank(levelValue)) levelValue = firstNonBlank(qualification, rawValue);
+        String yearValue = entry.isObject()
+                ? firstNonBlank(text(entry.path("graduationYear")), text(entry.path("year")))
+                : rawValue;
+        Integer year = parseGraduationYear(yearValue);
+        if (qualification == null && institution == null && year == null) return;
+
+        String level = educationLevel(levelValue);
+        CandidateEducation current = byLevel.get(level);
+        if (current == null) {
+            byLevel.put(level, new CandidateEducation(level, qualification, institution, year));
+            return;
+        }
+        if (isBlank(current.getQualification())) current.setQualification(qualification);
+        if (isBlank(current.getInstitution())) current.setInstitution(institution);
+        if (current.getGraduationYear() == null) current.setGraduationYear(year);
     }
 
     private List<CandidateEducation> existingEducationHistory(Candidate candidate) {
@@ -200,18 +210,25 @@ public class AiController {
 
     private String educationLevel(String value) {
         String level = value.toLowerCase(Locale.ROOT);
-        if (level.contains("10th") || level.contains("secondary") || level.contains("ssc")
-                || level.contains("matric")) return "TENTH";
-        if (level.contains("intermediate") || level.contains("12th") || level.contains("higher secondary")
-                || level.contains("hsc") || level.contains("puc")) return "INTERMEDIATE";
-        if (level.contains("diploma") || level.contains("iti")) return "DIPLOMA";
-        if (level.contains("phd") || level.contains("doctor")) return "DOCTORATE";
-        if (level.contains("postgraduate") || level.contains("master") || level.contains("mca") || level.contains("mba")
-                || level.contains("m.tech") || level.contains("m.e.")) return "POSTGRADUATE";
-        if (level.contains("bachelor") || level.contains("undergraduate") || level.contains("degree")
-                || level.contains("b.tech") || level.contains("b.e.") || level.contains("bca")
-                || level.contains("bba") || level.contains("b.sc") || level.contains("b.com")
-                || level.contains("b.a.")) return "UNDERGRADUATE";
+        String normalized = level.replaceAll("[^a-z0-9]+", " ").trim();
+        if (normalized.contains("10th") || normalized.contains("class 10") || normalized.contains("grade 10")
+                || (normalized.contains("class x") && !normalized.contains("class xii"))
+                || (normalized.contains("secondary") && !normalized.contains("higher secondary")
+                && !normalized.contains("senior secondary")) || normalized.contains("ssc")
+                || normalized.contains("matric")) return "TENTH";
+        if (normalized.contains("intermediate") || normalized.contains("12th") || normalized.contains("class 12")
+                || normalized.contains("grade 12") || normalized.contains("class xii")
+                || normalized.contains("higher secondary") || normalized.contains("senior secondary")
+                || normalized.contains("hsc") || normalized.contains("puc")) return "INTERMEDIATE";
+        if (normalized.contains("diploma") || normalized.contains("iti")) return "DIPLOMA";
+        if (normalized.contains("phd") || normalized.contains("doctor")) return "DOCTORATE";
+        if (normalized.contains("postgraduate") || normalized.contains("post graduate") || normalized.contains("master")
+                || normalized.contains("mca") || normalized.contains("mba") || normalized.contains("m tech")
+                || normalized.contains("m e")) return "POSTGRADUATE";
+        if (normalized.contains("bachelor") || normalized.contains("undergraduate") || normalized.contains("degree")
+                || normalized.contains("b tech") || normalized.contains("btech") || normalized.contains("b e")
+                || normalized.contains("bca") || normalized.contains("bba") || normalized.contains("b sc")
+                || normalized.contains("b com") || normalized.contains("b a")) return "UNDERGRADUATE";
         return "OTHER";
     }
 

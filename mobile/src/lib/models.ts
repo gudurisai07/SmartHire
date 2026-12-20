@@ -14,6 +14,20 @@ export type Job = {
   companyName: string | null;
 };
 
+export type CandidateProject = {
+  id: number;
+  title: string;
+  taggedAs: 'WORK' | 'EDUCATION';
+  clientName: string;
+  status: 'IN_PROGRESS' | 'FINISHED';
+  startDate: string | null;
+  endDate: string | null;
+  description: string;
+  liveDemoUrl: string | null;
+  githubUrl: string | null;
+  createdAt: string | null;
+};
+
 export type ApplicationStatus =
   | 'APPLIED'
   | 'UNDER_REVIEW'

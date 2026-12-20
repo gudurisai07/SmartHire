@@ -69,6 +69,64 @@ function removeLatexComments(source) {
   }).join('\n');
 }
 
+function wrapLatexLine(line, maxLength = 100) {
+  const lines = [];
+  let remaining = line;
+  while (remaining.length > maxLength) {
+    let breakAt = remaining.lastIndexOf(' ', maxLength);
+    if (breakAt <= remaining.search(/\S/)) breakAt = remaining.indexOf(' ', maxLength);
+    if (breakAt < 0) break;
+    lines.push(remaining.slice(0, breakAt).trimEnd());
+    const indent = remaining.match(/^\s*/)?.[0] || '';
+    remaining = `${indent}  ${remaining.slice(breakAt + 1).trimStart()}`;
+  }
+  lines.push(remaining);
+  return lines;
+}
+
+export function formatLatexSource(source) {
+  const formattedLines = [];
+  let environmentDepth = 0;
+  const sourceLines = String(source || '').replace(/\r\n?/g, '\n').split('\n');
+
+  for (const sourceLine of sourceLines) {
+    let commentIndex = -1;
+    for (let index = 0; index < sourceLine.length; index += 1) {
+      if (sourceLine[index] !== '%') continue;
+      let precedingBackslashes = 0;
+      for (let back = index - 1; back >= 0 && sourceLine[back] === '\\'; back -= 1) precedingBackslashes += 1;
+      if (precedingBackslashes % 2 === 0) {
+        commentIndex = index;
+        break;
+      }
+    }
+
+    const code = commentIndex < 0 ? sourceLine : sourceLine.slice(0, commentIndex);
+    const comment = commentIndex < 0 ? '' : sourceLine.slice(commentIndex);
+    const pieces = code
+      .replace(/(\\\\(?:\[[^\]]*\])?)/g, '$1\n')
+      .split(/(?=\\[A-Za-z]+\*?)/)
+      .map((piece) => piece.trim())
+      .filter(Boolean);
+
+    for (const piece of pieces) {
+      const endEnvironment = piece.match(/^\\end\s*\{[^}]+\}/);
+      if (endEnvironment) environmentDepth = Math.max(0, environmentDepth - 1);
+      if (/^\\(?:section|subsection)\b/.test(piece) && formattedLines.length && formattedLines.at(-1) !== '') {
+        formattedLines.push('');
+      }
+      formattedLines.push(...wrapLatexLine(`${'  '.repeat(environmentDepth)}${piece}`));
+      if (/^\\begin\s*\{[^}]+\}/.test(piece)) environmentDepth += 1;
+      if (/^\\(?:section|subsection)\b/.test(piece)) formattedLines.push('');
+    }
+
+    if (comment) formattedLines.push(`${'  '.repeat(environmentDepth)}${comment.trim()}`);
+    else if (!pieces.length && formattedLines.length && formattedLines.at(-1) !== '') formattedLines.push('');
+  }
+
+  return formattedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function parseLatexResume(source) {
   let content = removeLatexComments(String(source || '').replace(/\r\n?/g, '\n'));
   const documentStart = content.indexOf('\\begin{document}');

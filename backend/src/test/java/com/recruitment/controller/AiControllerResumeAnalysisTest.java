@@ -117,6 +117,36 @@ class AiControllerResumeAnalysisTest {
     }
 
     @Test
+    void resumeAnalysisUsesEducationEntriesWithoutLevelsAndLegacyEducationLists() throws Exception {
+        User user = new User();
+        user.setEmail("candidate@example.com");
+        Candidate candidate = new Candidate();
+        candidate.setUser(user);
+        candidate.setResumePath("stored-resume.pdf");
+        when(users.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(candidates.findByUser(user)).thenReturn(Optional.of(candidate));
+        when(fileStorage.read("stored-resume.pdf")).thenReturn(emptyPdf());
+        when(ai.analyzeResume(anyString())).thenReturn(new ObjectMapper().readTree("""
+                {
+                  "education": ["SSC, North School, 2014", "B.Tech Computer Science, State University, 2020"],
+                  "educationHistory": [
+                    {"qualification":"MCA","institution":"City University","graduationYear":"2022"}
+                  ]
+                }
+                """));
+
+        controller.analyze(null, new UsernamePasswordAuthenticationToken(user.getEmail(), "password"));
+
+        assertEquals(3, candidate.getEducationHistory().size());
+        assertEquals("TENTH", candidate.getEducationHistory().get(1).getLevel());
+        assertEquals(2014, candidate.getEducationHistory().get(1).getGraduationYear());
+        assertEquals("UNDERGRADUATE", candidate.getEducationHistory().get(2).getLevel());
+        assertEquals(2020, candidate.getEducationHistory().get(2).getGraduationYear());
+        assertEquals("POSTGRADUATE", candidate.getEducationHistory().get(0).getLevel());
+        assertEquals("City University", candidate.getEducationHistory().get(0).getInstitution());
+    }
+
+    @Test
     void resumeAnalysisDoesNotReplaceExistingProfileDetails() throws Exception {
         User user = new User();
         user.setEmail("candidate@example.com");
