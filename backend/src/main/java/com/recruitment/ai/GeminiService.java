@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -17,7 +16,6 @@ import java.util.Map;
 import java.util.Base64;
 
 @Service
-@ConditionalOnExpression("'${app.ai.provider:gemini}' == 'gemini' or '${app.ai.fallback-provider:}' == 'gemini'")
 public class GeminiService implements AiService {
     private static final String INTERACTIONS_ENDPOINT =
             "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -132,6 +130,28 @@ public class GeminiService implements AiService {
                 "Return score as an integer from 0 to 100 and keys strengths, weaknesses, missingKeyPoints, improvementSuggestions, sampleImprovedAnswer, " +
                 "relevance, technicalAccuracy, completeness, clarity. Question:"+question+"\nAnswer:"+answer+"\nSkills:"+skills+"\nRole:"+jobRole,
                 interviewAnswerEvaluationSchema());
+    }
+
+    @Override public String chat(String systemPrompt, List<ChatTurn> history, String message) {
+        StringBuilder prompt = new StringBuilder("System instructions:\n").append(systemPrompt).append("\n\n");
+        for (ChatTurn turn : history) {
+            prompt.append("assistant".equals(turn.role()) ? "Assistant" : "User")
+                    .append(":\n").append(turn.content()).append("\n\n");
+        }
+        prompt.append("User:\n").append(message);
+        String response = generateContent(Map.of("model", model, "input", prompt.toString()),
+                "SmartHire chat request");
+        try {
+            String text = outputText(mapper.readTree(response));
+            if (text.isBlank()) {
+                throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                        "Gemini returned an empty chat response");
+            }
+            return text;
+        } catch (JsonProcessingException e) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY,
+                    "Gemini returned an invalid chat response", e);
+        }
     }
 
     private static Map<String,Object> resumeAnalysisSchema() {

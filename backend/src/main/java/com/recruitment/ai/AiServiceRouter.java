@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -75,7 +76,11 @@ public class AiServiceRouter implements AiService {
                 service -> service.evaluateInterviewAnswer(question, answer, skills, jobRole));
     }
 
-    private JsonNode route(String operation, Function<AiService, JsonNode> request) {
+    @Override public String chat(String systemPrompt, List<ChatTurn> history, String message) {
+        return route("chat response", service -> service.chat(systemPrompt, history, message));
+    }
+
+    private <T> T route(String operation, Function<AiService, T> request) {
         try {
             return request.apply(primary);
         } catch (ResponseStatusException primaryFailure) {

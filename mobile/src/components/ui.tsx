@@ -68,7 +68,7 @@ export function Button({
   icon,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const iconColor = variant === 'primary' ? colors.midnight : variant === 'danger' ? colors.danger : colors.green;
+  const iconColor = variant === 'primary' ? colors.white : variant === 'danger' ? colors.danger : colors.green;
   return (
     <Pressable
       accessibilityRole="button"
@@ -83,7 +83,7 @@ export function Button({
         pressed && !isDisabled && styles.buttonPressed,
       ]}
     >
-      {loading ? <ActivityIndicator color={variant === 'primary' ? colors.midnight : colors.green} /> : null}
+      {loading ? <ActivityIndicator color={variant === 'primary' ? colors.white : colors.green} /> : null}
       {!loading && icon ? <BootstrapIcon name={icon} size={16} color={iconColor} /> : null}
       <Text style={[styles.buttonText, styles[`buttonText_${variant}`]]}>{title}</Text>
     </Pressable>
@@ -226,15 +226,15 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 4 },
   title: { color: colors.midnight, fontSize: 27, lineHeight: 33, fontWeight: '800', letterSpacing: -0.5 },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  card: { padding: 17, gap: 13, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
-  button: { minHeight: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 13 },
+  card: { padding: 17, gap: 13, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, shadowColor: colors.midnight, shadowOpacity: 0.045, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  button: { minHeight: 48, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 16 },
   buttonCompact: { minHeight: 40, paddingHorizontal: 13 },
-  button_primary: { backgroundColor: colors.lime },
+  button_primary: { backgroundColor: colors.green, shadowColor: colors.green, shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   button_secondary: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper },
   button_danger: { backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: '#f0d0ca' },
   button_text: { minHeight: 38, paddingHorizontal: 8, backgroundColor: 'transparent' },
   buttonText: { fontSize: 14, fontWeight: '800' },
-  buttonText_primary: { color: colors.midnight },
+  buttonText_primary: { color: colors.white },
   buttonText_secondary: { color: colors.green },
   buttonText_danger: { color: colors.danger },
   buttonText_text: { color: colors.green },
@@ -242,10 +242,10 @@ const styles = StyleSheet.create({
   buttonPressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
   field: { gap: 7 },
   label: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  input: { minHeight: 46, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white, color: colors.ink, fontSize: 15 },
-  inputShell: { minHeight: 48, paddingLeft: 13, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white },
+  input: { minHeight: 46, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white, color: colors.ink, fontSize: 15 },
+  inputShell: { minHeight: 48, paddingLeft: 13, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white },
   iconInput: { flex: 1, minHeight: 44, paddingHorizontal: 0, borderWidth: 0, backgroundColor: 'transparent' },
-  choiceInput: { minHeight: 46, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#d9decd', borderRadius: 12, backgroundColor: colors.white },
+  choiceInput: { minHeight: 46, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white },
   choiceValue: { color: colors.ink, fontSize: 15 },
   choicePlaceholder: { color: colors.muted },
   choiceChevron: { color: colors.muted, fontSize: 22, lineHeight: 24 },

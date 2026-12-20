@@ -57,6 +57,7 @@ An Expo Workflow at `mobile/.eas/workflows/android-preview-build.yml` also start
 - Audio and video mock interviews
 - Speech-to-text transcription
 - Interview evaluation and reports
+- Private AI career assistant with saved chat history
 
 ### 🏢 Recruiter Module
 - Recruiter registration and company profile management
@@ -66,6 +67,11 @@ An Expo Workflow at `mobile/.eas/workflows/android-preview-build.yml` also start
 - Candidate ranking and automatic shortlisting
 - Interview scheduling
 - Email notifications
+- Private AI hiring assistant with saved chat history
+
+### Role-specific AI chat assistants
+
+Candidates and recruiters have separate authenticated chat endpoints and separate conversation tables: `candidate_chat_messages` and `recruiter_chat_messages`. Each saved exchange belongs to its signed-in account; history is limited to the latest 30 exchanges, and up to 8 earlier exchanges are used as context for a reply. Both assistants use the server-side `GEMINI_API_KEY` and `GEMINI_MODEL` settings, independently of the provider configured for other AI tools. Keep the API key only in backend/Render environment settings; never put it in website or mobile environment variables. The assistants do not change profiles, applications, or hiring decisions. Hibernate creates or updates the chat tables on backend startup (`spring.jpa.hibernate.ddl-auto=update`).
 
 ### 🛠️ Admin Module
 - Admin dashboard

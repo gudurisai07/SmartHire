@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react
 import { api, authorizedFetch, endSession } from './api';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { createResumeDocx, parseLatexResume, printResumePdf } from './resumeExport';
+import ChatDesk from './ChatDesk';
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
 
@@ -40,61 +41,17 @@ function Landing() {
     <main className="landing">
       <nav className="landing-nav">
         <Link className="landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link>
-        <div className="landing-nav-links"><a href="#platform">Platform</a><a href="#how-it-works">How it works</a></div>
-        <div className="nav-actions"><Link className="nav-login" to="/login">Sign in</Link><Link className="nav-register" to="/register">Create account</Link></div>
+        <div className="landing-nav-links"><Link to="/">Home</Link></div>
+        <div className="nav-actions"><Link className="nav-login" to="/login">Sign in</Link><Link className="nav-register" to="/register">Get started</Link></div>
       </nav>
       <section className="landing-hero">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="eyebrow-dot" />AI-POWERED RECRUITMENT PLATFORM</p>
-          <h1>Where great people and opportunities <span>connect.</span></h1>
-          <p className="hero-description">Find roles that fit, strengthen your profile, and help hiring teams move great candidates forward—all in one place.</p>
-          <div className="hero-actions"><Link className="primary-button" to="/register">Get started <span aria-hidden="true">→</span></Link><Link className="secondary-button" to="/login">Sign in</Link></div>
-          <div className="hero-assurance"><span className="assurance-check">✓</span><span>For candidates and hiring teams</span><i /><span>One place to move forward</span></div>
-        </div>
-        <div className="landing-preview-wrap match-preview-wrap" aria-label="Illustrative AI job-match preview">
-          <div className="preview-orbit orbit-one" /><div className="preview-orbit orbit-two" />
-          <div className="landing-preview match-preview">
-            <div className="preview-topbar"><div className="preview-brand"><span className="brand-symbol">S</span><strong>SmartHire</strong></div><span className="preview-user">Illustrative match</span></div>
-            <div className="preview-content">
-              <p className="preview-overline">PROFILE ↔ ROLE COMPARISON</p>
-              <div className="match-comparison">
-                <article className="match-compare-pane">
-                  <span className="match-pane-label">YOUR PROFILE</span>
-                  <div className="match-person"><span className="match-person-avatar">A</span><div><strong>Alex Morgan</strong><small>Software developer</small></div></div>
-                  <span className="match-pane-subtitle">YOUR SKILLS</span>
-                  <div className="preview-skill-tags"><span>Java</span><span>React</span><span>SQL</span></div>
-                </article>
-                <div className="match-bridge" aria-hidden="true"><span>↔</span></div>
-                <article className="match-compare-pane role-pane">
-                  <span className="match-pane-label">JOB ROLE</span>
-                  <div className="match-person"><span className="preview-company-mark">N</span><div><strong>Full Stack Developer</strong><small>Northstar Studio</small></div></div>
-                  <span className="match-pane-subtitle">ROLE SKILLS</span>
-                  <div className="preview-skill-tags"><span>Java</span><span>React</span><span>SQL</span><span>Cloud</span></div>
-                </article>
-              </div>
-              <div className="match-preview-summary">
-                <div className="match-preview-ring"><div><strong>82%</strong><small>match</small></div></div>
-                <div><span>AI MATCH SUMMARY</span><strong>Strong skills alignment</strong><p>Java, React, and SQL appear in both profiles.</p></div>
-              </div>
-            </div>
-          </div>
-          <div className="preview-floating-note"><span>✦</span><div><strong>More than a score</strong><small>Understand what makes a match</small></div></div>
+          <p className="eyebrow">SMART HIRING, SIMPLIFIED</p>
+          <h1>Your next move <span>starts here.</span></h1>
+          <p className="hero-description">A clear, simple workspace for finding opportunities and building your team.</p>
+          <div className="hero-actions"><Link className="primary-button" to="/register">Get started <span aria-hidden="true">→</span></Link></div>
         </div>
       </section>
-      <section id="platform" className="landing-platform">
-        <div className="landing-section-heading"><p className="eyebrow">A BETTER WAY FORWARD</p><h2>Everything you need to make the next move.</h2><p>Useful tools for every step—from getting noticed to finding the right person for the role.</p></div>
-        <div className="platform-grid">
-          <article className="platform-card"><span className="platform-icon icon-blue">✳</span><h3>Find roles that fit</h3><p>Explore current openings and compare your experience with what a role needs.</p><Link to="/register?role=CANDIDATE">Explore as a candidate <b>→</b></Link></article>
-          <article className="platform-card"><span className="platform-icon icon-green">⌕</span><h3>Understand your profile</h3><p>Get structured resume feedback and practical ideas for your next improvement.</p><Link to="/register">Build your profile <b>→</b></Link></article>
-          <article className="platform-card"><span className="platform-icon icon-violet">↗</span><h3>Hire with clarity</h3><p>Organize openings, review applicants, and keep each hiring step in one place.</p><Link to="/register?role=RECRUITER">Join as a recruiter <b>→</b></Link></article>
-        </div>
-      </section>
-      <section id="how-it-works" className="landing-steps">
-        <div className="landing-section-heading"><p className="eyebrow">SIMPLE BY DESIGN</p><h2>Move from planning to progress.</h2></div>
-        <div className="step-grid"><article><span>01</span><div><h3>Create your profile</h3><p>Add your details and experience to get started.</p></div></article><article><span>02</span><div><h3>Use the tools that fit</h3><p>Find roles, review your resume, or manage applicants.</p></div></article><article><span>03</span><div><h3>Take your next step</h3><p>Apply with confidence or move a great candidate forward.</p></div></article></div>
-      </section>
-      <section className="landing-cta"><div><p className="eyebrow">YOUR NEXT STEP STARTS HERE</p><h2>Ready to make progress?</h2><p>Create your free account and get started with SmartHire.</p></div><Link className="primary-button" to="/register">Create your account <span aria-hidden="true">→</span></Link></section>
-      <footer className="landing-footer"><Link className="landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link><span>Make your next move count.</span><Link to="/login">Sign in</Link></footer>
     </main>
   );
 }
@@ -104,7 +61,7 @@ function Placeholder({ title }) {
     <main className="auth-page">
       <div className="auth-card">
         <h1>{title}</h1>
-        <p>Phase 1 foundation is ready. API and role workflows are being implemented.</p>
+        <p>This page could not be found.</p>
         <Link to="/">Back to home</Link>
       </div>
     </main>
@@ -280,15 +237,14 @@ function AuthPage({ mode }) {
   return <main className="auth-page">
     <Link className="auth-brand landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link>
     <section className="auth-shell">
-      <div className="auth-story"><p className="eyebrow">A CLEARER WAY TO MOVE FORWARD</p><h2>{isLogin ? 'Good to have you back.' : 'Make room for what’s next.'}</h2><p>{isLogin ? 'Pick up where you left off and keep your next step in sight.' : 'Create your account to discover opportunities or bring great people into your team.'}</p><div className="auth-story-points"><span><b>✓</b> A profile built around you</span><span><b>✓</b> Helpful tools at every step</span><span><b>✓</b> Candidate and recruiter workspaces</span></div><div className="auth-decoration"><span /><span /><span /></div></div>
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-form-heading"><p className="eyebrow">{isLogin ? 'WELCOME BACK' : 'GET STARTED'}</p><h1>{isLogin ? 'Sign in to SmartHire' : 'Create your account'}</h1><p>{isLogin ? 'Enter your details to access your workspace.' : 'It takes just a moment to set up your workspace.'}</p></div>
+        <div className="auth-form-heading"><h1>{isLogin ? 'Sign in' : 'Create account'}</h1></div>
         <p className={backendStatus === 'unavailable' ? 'form-error' : 'muted-copy'} role="status">
           {backendStatus === 'connecting'
-            ? 'Connecting to the server in the background. The first connection after inactivity may take up to 90 seconds.'
+            ? 'Connecting to server…'
             : backendStatus === 'ready'
-              ? 'Server connected.'
-              : 'Could not confirm the server is ready. You can still continue; check the backend and database settings if this keeps happening.'}
+              ? 'Server ready.'
+              : 'Server unavailable. You can still try signing in.'}
         </p>
         {loginNotice && <p className="notice error-notice" role="status">{loginNotice}</p>}
         {!isLogin && <label>Full name<input autoComplete="name" placeholder="Your name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required /></label>}
@@ -297,15 +253,14 @@ function AuthPage({ mode }) {
         <label>Password<div className="auth-password-field"><input autoComplete={isLogin ? 'current-password' : 'new-password'} type={showPassword ? 'text' : 'password'} placeholder="Enter your password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} required /><button type="button" onClick={()=>setShowPassword((visible)=>!visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div></label>
         {isLogin && <div className="auth-forgot-link"><Link to="/forgot-password">Forgot password?</Link></div>}
         {!isLogin && <fieldset className="auth-role-field"><legend>I'm joining as</legend><div className="auth-role-options">
-          <button type="button" className={form.role === 'CANDIDATE' ? 'auth-role-option selected' : 'auth-role-option'} aria-pressed={form.role === 'CANDIDATE'} onClick={()=>setForm({...form,role:'CANDIDATE'})}><span className="auth-role-icon candidate-role-icon">C</span><span><strong>Candidate</strong><small>Find roles and prepare</small></span><i aria-hidden="true">{form.role === 'CANDIDATE' ? '✓' : ''}</i></button>
-          <button type="button" className={form.role === 'RECRUITER' ? 'auth-role-option selected' : 'auth-role-option'} aria-pressed={form.role === 'RECRUITER'} onClick={()=>setForm({...form,role:'RECRUITER'})}><span className="auth-role-icon recruiter-role-icon">R</span><span><strong>Recruiter</strong><small>Post jobs and hire</small></span><i aria-hidden="true">{form.role === 'RECRUITER' ? '✓' : ''}</i></button>
+          <button type="button" className={form.role === 'CANDIDATE' ? 'auth-role-option selected' : 'auth-role-option'} aria-pressed={form.role === 'CANDIDATE'} onClick={()=>setForm({...form,role:'CANDIDATE'})}><span className="auth-role-icon candidate-role-icon">C</span><span><strong>Candidate</strong></span><i aria-hidden="true">{form.role === 'CANDIDATE' ? '✓' : ''}</i></button>
+          <button type="button" className={form.role === 'RECRUITER' ? 'auth-role-option selected' : 'auth-role-option'} aria-pressed={form.role === 'RECRUITER'} onClick={()=>setForm({...form,role:'RECRUITER'})}><span className="auth-role-icon recruiter-role-icon">R</span><span><strong>Recruiter</strong></span><i aria-hidden="true">{form.role === 'RECRUITER' ? '✓' : ''}</i></button>
         </div></fieldset>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="primary-button auth-submit" disabled={busy} aria-busy={busy}>{busy && <span className="auth-submit-spinner" aria-hidden="true" />}{busy ? (isLogin ? 'Signing in…' : 'Creating account…') : isLogin ? 'Sign in' : 'Create account'}{!busy && <span aria-hidden="true">→</span>}</button>
         <p className="auth-switch">{isLogin ? 'New to SmartHire?' : 'Already have an account?'} <Link to={isLogin ? '/register' : '/login'}>{isLogin ? 'Create an account' : 'Sign in'}</Link></p>
       </form>
     </section>
-    <footer className="auth-footer"><Link to="/">← Back to SmartHire</Link><span>Your next step, made clearer.</span></footer>
   </main>;
 }
 
@@ -972,7 +927,8 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const menu = [
     ['overview', 'Dashboard'], ['profile', 'My profile'], ['resume', 'Resume & analysis'],
     ['jobs', 'Find jobs'], ['applications', 'My applications'], ['matching', 'AI job matching'],
-    ['questions', 'Interview preparation'], ['improve', 'Resume improvement'], ['mock', 'Mock interview']
+    ['questions', 'Interview preparation'], ['improve', 'Resume improvement'], ['mock', 'Mock interview'],
+    ['chat', 'AI career assistant']
   ];
 
   return (
@@ -1228,6 +1184,8 @@ function CandidateWorkspace({ initialView = 'overview' }) {
           </div>)}
           {!mockHistory.length && <p className="empty-state">No mock interviews yet. Start one to build your history.</p>}
         </section>}
+
+        {view === 'chat' && <ChatDesk role="CANDIDATE" />}
       </section>
 
       {applyJob && <div className="modal-backdrop" role="presentation" onClick={(event)=>{if(event.target===event.currentTarget)setApplyJob(null);}}>
@@ -1783,6 +1741,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
           <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
           <button className={view === 'jobs' ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}>Manage jobs</button>
           <button onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}>Post a job</button>
+          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}>AI hiring assistant</button>
           <Link to="/recruiter/profile">My profile</Link>
           <Link to="/account/password">Change password</Link>
         </nav>
@@ -1797,7 +1756,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
         <header>
           <div>
             <p>Recruiter workspace</p>
-            <h1>{view === 'applicants' ? `Applicants · ${selectedJob?.title || ''}` : view === 'jobs' ? 'Manage job postings' : 'Overview'}</h1>
+            <h1>{view === 'applicants' ? `Applicants · ${selectedJob?.title || ''}` : view === 'jobs' ? 'Manage job postings' : view === 'chat' ? 'Hiring assistant' : 'Overview'}</h1>
           </div>
           <Link to="/recruiter/profile" className="avatar profile-avatar-button recruiter-profile-avatar" aria-label="Open my profile" title="Open my profile">{user.name?.[0] || 'R'}</Link>
         </header>
@@ -1889,6 +1848,8 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
             </article>
           );})}</div> : <p className="empty-state">No applications received for this job yet.</p>}
         </section>}
+
+        {view === 'chat' && <ChatDesk role="RECRUITER" />}
       </section>
       {scheduleApplication && <div className="modal-backdrop" role="presentation" onClick={(event)=>{if(event.target===event.currentTarget && !scheduling)setScheduleApplication(null);}}>
         <form className="apply-modal interview-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="schedule-interview-title" onSubmit={submitInterviewSchedule}>
@@ -1968,6 +1929,7 @@ export default function App() {
         <Route path="/candidate/resume-improvement" element={<Protected role="CANDIDATE"><CandidateWorkspace initialView="improve" /></Protected>} />
         <Route path="/candidate/mock-interviews" element={<Protected role="CANDIDATE"><CandidateWorkspace initialView="mock" /></Protected>} />
         <Route path="/candidate/interview-history" element={<Protected role="CANDIDATE"><CandidateWorkspace initialView="history" /></Protected>} />
+        <Route path="/candidate/chat" element={<Protected role="CANDIDATE"><CandidateWorkspace initialView="chat" /></Protected>} />
         <Route path="/recruiter" element={
           <Protected role="RECRUITER"><RecruiterWorkspace /></Protected>
         } />
@@ -1978,6 +1940,7 @@ export default function App() {
           <Protected role="RECRUITER"><RecruiterWorkspace initialView="jobs" /></Protected>
         } />
         <Route path="/recruiter/profile" element={<Protected role="RECRUITER"><RecruiterProfilePage /></Protected>} />
+        <Route path="/recruiter/chat" element={<Protected role="RECRUITER"><RecruiterWorkspace initialView="chat" /></Protected>} />
         <Route path="/admin" element={
           <Protected role="ADMIN"><Dashboard role="ADMIN" /></Protected>
         } />

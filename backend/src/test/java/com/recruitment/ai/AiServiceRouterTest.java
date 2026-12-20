@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -44,5 +46,19 @@ class AiServiceRouterTest {
                 () -> router.analyzeResume("resume"));
 
         assertEquals(failure, thrown);
+    }
+
+    @Test
+    void retriesChatProviderFailureThroughConfiguredFallback() {
+        AiService primary = mock(AiService.class);
+        AiService fallback = mock(AiService.class);
+        when(primary.chat("career assistant", List.of(), "help"))
+                .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Gemini unavailable"));
+        when(fallback.chat("career assistant", List.of(), "help")).thenReturn("Let's review your next step.");
+        AiServiceRouter router = new AiServiceRouter(primary, fallback, "gemini", "ollama");
+
+        assertEquals("Let's review your next step.", router.chat("career assistant", List.of(), "help"));
+        verify(primary).chat("career assistant", List.of(), "help");
+        verify(fallback).chat("career assistant", List.of(), "help");
     }
 }
