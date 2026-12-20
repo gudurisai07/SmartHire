@@ -401,9 +401,11 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [selectedJobId, setSelectedJobId] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
   const [resumeFileName, setResumeFileName] = useState('');
+  const [resumeDragging, setResumeDragging] = useState(false);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
   const [profilePhotoError, setProfilePhotoError] = useState('');
   const photoInputRef = useRef(null);
+  const resumeInputRef = useRef(null);
   const [applyJob, setApplyJob] = useState(null);
   const [applyMethod, setApplyMethod] = useState('WITH_RESUME');
   const [coverLetter, setCoverLetter] = useState('');
@@ -659,23 +661,56 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     finally { setBusy(false); event.target.value = ''; }
   }
 
+  function chooseResumeFile(file) {
+    if (!file) return;
+    if (file.type !== 'application/pdf' || !file.name.toLowerCase().endsWith('.pdf')) {
+      setResumeFile(null);
+      showError('Choose a PDF file to upload.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setResumeFile(null);
+      showError('Resume files must be 10 MB or smaller.');
+      return;
+    }
+    setResumeFile(file);
+    setError('');
+    setNotice('');
+  }
+
   async function uploadResume(event) {
     event.preventDefault();
     if (!resumeFile) { showError('Choose a PDF resume first.'); return; }
     const data = new FormData(); data.append('file', resumeFile); setBusy(true);
+    setError('');
+    setNotice('');
     try {
       const updatedProfile = await api('/api/candidates/resume', { method: 'POST', body: data });
       setProfile(updatedProfile); setProfileForm(updatedProfile); setResumeFile(null); setResumeFileName(updatedProfile.resumeFileName || resumeFile.name);
+      if (resumeInputRef.current) resumeInputRef.current.value = '';
       setAnalysis(null); setNotice('Resume uploaded. AI is analyzing it now…'); setError('');
-      event.target.reset();
       setAnalysisLoading(true);
+    } catch (e) {
+      showError(e.message);
+      setBusy(false);
+      return;
+    }
+    try {
       const result = await api('/api/ai/resume/analyze', { method: 'POST' });
       setAnalysis(result);
       applyProfileSkillsFromAnalysis(result);
-      setAnalysisHistory(await api('/api/ai/resume/analyses'));
       showMessage('Resume uploaded and analyzed successfully.');
-    } catch (e) { showError(e.message); } finally { setBusy(false); }
-    setAnalysisLoading(false);
+      try {
+        setAnalysisHistory(await api('/api/ai/resume/analyses'));
+      } catch (historyError) {
+        showMessage(`Resume analysis is ready, but saved history could not be refreshed: ${historyError.message}`);
+      }
+    } catch (e) {
+      showError(`Resume uploaded, but AI analysis failed: ${e.message}`);
+    } finally {
+      setBusy(false);
+      setAnalysisLoading(false);
+    }
   }
 
   async function analyzeResume() {
@@ -1046,10 +1081,38 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <h2>Resume</h2>
             <p className="muted-copy">{profile?.resumePath ? 'A resume is saved to your profile. Upload another PDF to replace it.' : 'Upload a PDF resume to use the AI tools and apply with your resume.'}</p>
             <form className="upload-form" onSubmit={uploadResume}>
-              <input type="file" accept="application/pdf,.pdf" onChange={e=>setResumeFile(e.target.files?.[0] || null)} />
-              <button className="primary-button compact-button" disabled={busy}>{busy ? 'Uploading…' : 'Upload PDF'}</button>
+              <div
+                className={`resume-upload-zone${resumeDragging ? ' is-dragging' : ''}${resumeFile ? ' has-file' : ''}`}
+                onDragOver={(event) => { event.preventDefault(); setResumeDragging(true); }}
+                onDragLeave={(event) => { event.preventDefault(); setResumeDragging(false); }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setResumeDragging(false);
+                  chooseResumeFile(event.dataTransfer.files?.[0]);
+                }}
+              >
+                <span className="resume-upload-mark" aria-hidden="true">PDF</span>
+                <div className="resume-upload-copy">
+                  <strong>{resumeFile ? resumeFile.name : 'Drop your resume here'}</strong>
+                  <span>{resumeFile ? 'Ready to upload · PDF · Up to 10 MB' : 'PDF only · Up to 10 MB · Your original file is kept private'}</span>
+                </div>
+                <button type="button" className="secondary-button compact-button" onClick={() => resumeInputRef.current?.click()} disabled={busy}>Browse files</button>
+                <input
+                  ref={resumeInputRef}
+                  className="visually-hidden"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  aria-label="Choose a PDF resume"
+                  onChange={(event) => {
+                    chooseResumeFile(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+              </div>
+              <button className="primary-button compact-button" disabled={busy || !resumeFile}>
+                {busy ? (analysisLoading ? 'Analyzing…' : 'Uploading…') : 'Upload PDF'}
+              </button>
             </form>
-            {resumeFile && <p className="resume-file-label">Selected file: <strong>{resumeFile.name}</strong></p>}
             {profile?.resumePath && <p className="resume-file-label">Uploaded file: <strong>{profile.resumeFileName || 'Resume PDF'}</strong></p>}
             {profile?.resumePath && <button className="text-button" onClick={openResume}>View current resume</button>}
           </section>

@@ -47,44 +47,66 @@ export function ChatScreen({ role }: { role: ChatRole }) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
   const feedRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const endpoint = `/api/chat/${role}/messages`;
   const isCandidate = role === 'candidate';
 
   useEffect(() => {
     let active = true;
-    apiJson<ChatExchange[]>(endpoint)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 90000);
+    apiJson<ChatExchange[]>(endpoint, { signal: controller.signal })
       .then((history) => {
         if (!active) return;
         setMessages(history);
         setError('');
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Could not load your saved conversation.');
+        if (!active) return;
+        setHistoryLoadFailed(true);
+        setError(reason instanceof Error ? reason.message : 'Could not load your saved conversation.');
       })
       .finally(() => {
+        clearTimeout(timeoutId);
         if (active) setLoading(false);
       });
-    return () => { active = false; };
-  }, [endpoint, session?.userId]);
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [endpoint, session?.userId, historyAttempt]);
 
   async function sendMessage(message = draft) {
     const trimmed = message.trim();
     if (!trimmed || sending) return;
     setSending(true);
     setError('');
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 90000);
     try {
       const exchange = await apiJson<ChatExchange>(endpoint, {
         method: 'POST',
         body: JSON.stringify({ message: trimmed }),
+        signal: controller.signal,
       });
       setMessages((current) => [...current, exchange]);
       setDraft('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not send your message.');
     } finally {
+      clearTimeout(timeoutId);
       setSending(false);
     }
+  }
+
+  function retryHistory() {
+    setError('');
+    setHistoryLoadFailed(false);
+    setLoading(true);
+    setHistoryAttempt((attempt) => attempt + 1);
   }
 
   return (
@@ -117,7 +139,7 @@ export function ChatScreen({ role }: { role: ChatRole }) {
           onContentSizeChange={() => feedRef.current?.scrollToEnd({ animated: true })}
           showsVerticalScrollIndicator={false}
         >
-          {!messages.length && !loading ? (
+          {!messages.length && !loading && !historyLoadFailed ? (
             <View style={styles.welcome}>
               <View style={styles.spark}><Text style={styles.sparkText}>✦</Text></View>
               <Text style={styles.welcomeTitle}>
@@ -141,6 +163,19 @@ export function ChatScreen({ role }: { role: ChatRole }) {
                   </Pressable>
                 ))}
               </View>
+            </View>
+          ) : null}
+          {historyLoadFailed ? (
+            <View style={styles.loadError}>
+              <Text style={styles.loadErrorTitle}>Conversation unavailable</Text>
+              <Text style={styles.loadErrorCopy}>Check your connection, then retry loading your saved messages.</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={retryHistory}
+                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.retryButtonText}>Try again</Text>
+              </Pressable>
             </View>
           ) : null}
           {loading ? (
@@ -247,6 +282,11 @@ const styles = StyleSheet.create({
   assistantMessageLabel: { marginBottom: 5, color: colors.green, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
   assistantText: { color: colors.ink, fontSize: 14, lineHeight: 21 },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 24 },
+  loadError: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 18 },
+  loadErrorTitle: { color: colors.midnight, fontSize: 17, fontWeight: '800', textAlign: 'center' },
+  loadErrorCopy: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  retryButton: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 17, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white },
+  retryButtonText: { color: colors.blue, fontSize: 12, fontWeight: '800' },
   loadingText: { color: colors.muted, fontSize: 12 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 },
   composerWrap: { paddingTop: 9, paddingBottom: 5, borderTopWidth: 1, borderTopColor: colors.line },

@@ -9,8 +9,7 @@ export const API_URL = (import.meta.env.VITE_API_URL || defaultApiUrl)
   .replace(/\/$/, '');
 
 function apiRequestUrl(path) {
-  const usesSameOriginProxy = import.meta.env.DEV
-    || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password'));
+  const usesSameOriginProxy = import.meta.env.DEV || isVercelApp;
   return `${usesSameOriginProxy ? '' : API_URL}${path}`;
 }
 
@@ -51,6 +50,10 @@ async function fetchWithNetworkRetry(path, options, token) {
       throw new Error(`The request timed out while waiting for the backend at ${API_URL}. Render may be waking the server after inactivity; wait a minute and try again. If it keeps happening, check the backend logs and database connection.`);
     }
     if (error instanceof TypeError) {
+      if (import.meta.env.DEV || isVercelApp) {
+        const proxyName = isVercelApp ? 'Vercel API rewrite' : 'Vite development proxy';
+        throw new Error(`Cannot reach the backend through the ${proxyName}. Check the backend service and proxy configuration.`);
+      }
       throw new Error(`Cannot reach the backend at ${API_URL} from ${window.location.origin}. Check that it is running and this exact origin is allowed in CORS_ALLOWED_ORIGINS.`);
     }
     throw error;

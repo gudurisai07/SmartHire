@@ -16,6 +16,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -40,6 +41,7 @@ class GeminiServiceTest {
         String providerResponse=mapper.writeValueAsString(Map.of("output_text", generatedQuestions));
         server.expect(requestTo(INTERACTIONS_ENDPOINT))
                 .andExpect(method(HttpMethod.POST))
+                .andExpect(header("x-goog-api-key", "test-key"))
                 .andExpect(jsonPath("$.response_format.schema.required[0]").value("questions"))
                 .andExpect(jsonPath("$.response_format.schema.properties.questions.type").value("array"))
                 .andExpect(jsonPath("$.response_format.schema.properties.questions.items.properties.question.type")

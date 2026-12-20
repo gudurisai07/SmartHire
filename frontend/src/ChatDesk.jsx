@@ -20,18 +20,39 @@ export default function ChatDesk({ role }) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
+  const [historyAttempt, setHistoryAttempt] = useState(0);
   const feedRef = useRef(null);
   const inputRef = useRef(null);
   const endpoint = `/api/chat/${role.toLowerCase()}/messages`;
 
   useEffect(() => {
     let active = true;
-    api(endpoint)
-      .then((history) => { if (active) setMessages(history); })
-      .catch((reason) => { if (active) setError(reason.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [endpoint]);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 90000);
+    setLoading(true);
+    setHistoryLoadFailed(false);
+    setError('');
+    api(endpoint, { signal: controller.signal })
+      .then((history) => {
+        if (!active) return;
+        setMessages(history);
+      })
+      .catch((reason) => {
+        if (!active) return;
+        setHistoryLoadFailed(true);
+        setError(reason.message);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [endpoint, historyAttempt]);
 
   useEffect(() => {
     if (feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
@@ -43,18 +64,29 @@ export default function ChatDesk({ role }) {
     if (!message || sending) return;
     setSending(true);
     setError('');
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 90000);
     try {
       const exchange = await api(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ message })
+        body: JSON.stringify({ message }),
+        signal: controller.signal
       });
       setMessages((current) => [...current, exchange]);
       setDraft('');
     } catch (reason) {
       setError(reason.message);
     } finally {
+      window.clearTimeout(timeoutId);
       setSending(false);
     }
+  }
+
+  function retryHistory() {
+    setError('');
+    setHistoryLoadFailed(false);
+    setLoading(true);
+    setHistoryAttempt((attempt) => attempt + 1);
   }
 
   const candidate = role === 'CANDIDATE';
@@ -74,6 +106,13 @@ export default function ChatDesk({ role }) {
         <div className="chat-loading" role="status">
           <span className="chat-loading-orbit" aria-hidden="true"><span /></span>
           <p>Loading your conversation</p>
+        </div>
+      ) : historyLoadFailed ? (
+        <div className="chat-load-error" role="status">
+          <span className="chat-load-error-mark" aria-hidden="true">!</span>
+          <h3>Conversation unavailable</h3>
+          <p>Your saved messages could not be loaded. Check your connection and try again.</p>
+          <button type="button" className="secondary-button compact-button" onClick={retryHistory}>Try again</button>
         </div>
       ) : (
         <div className="chat-feed" ref={feedRef} role="log" aria-live="polite" aria-relevant="additions text">
