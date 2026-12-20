@@ -13,8 +13,12 @@ const EDUCATION_LABELS: Record<CandidateEducation['level'], string> = {
   TENTH: '10th / SSC',
   INTERMEDIATE: 'Intermediate / 12th',
   DIPLOMA: 'Diploma / ITI',
-  UNDERGRADUATE: 'Degree / B.Tech',
-  POSTGRADUATE: 'Master’s',
+  DEGREE: 'Degree',
+  BTECH: 'B.Tech',
+  MCA: 'MCA',
+  MBA: 'MBA',
+  UNDERGRADUATE: 'Undergraduate (Other)',
+  POSTGRADUATE: 'Postgraduate (Other)',
   DOCTORATE: 'Doctorate',
   OTHER: 'Other qualification',
 };
@@ -100,8 +104,12 @@ export default function CandidateHome() {
     .sort((left, right) => Object.keys(EDUCATION_LABELS).indexOf(left.level) - Object.keys(EDUCATION_LABELS).indexOf(right.level))
     .map((entry) => ({
       key: entry.level,
-      title: entry.qualification || EDUCATION_LABELS[entry.level],
-      detail: [entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || EDUCATION_LABELS[entry.level],
+      title: entry.course || entry.qualification || EDUCATION_LABELS[entry.level],
+      detail: [
+        entry.specialization,
+        entry.institution,
+        entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear,
+      ].filter(Boolean).join(' · ') || EDUCATION_LABELS[entry.level],
     }));
   if (!dashboardEducation.length && profile?.education) {
     dashboardEducation.push({

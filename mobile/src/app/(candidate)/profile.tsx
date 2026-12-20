@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { Alert, Linking, Modal, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
 import type { CandidateEducation, CandidateProfile, CandidateProject, EducationLevel } from '@/lib/models';
@@ -56,11 +56,40 @@ const EDUCATION_LEVELS: { level: EducationLevel; label: string }[] = [
   { level: 'TENTH', label: '10th / SSC' },
   { level: 'INTERMEDIATE', label: 'Intermediate / 12th' },
   { level: 'DIPLOMA', label: 'Diploma / ITI' },
-  { level: 'UNDERGRADUATE', label: 'Degree / B.Tech' },
-  { level: 'POSTGRADUATE', label: 'MCA / MBA / Master’s' },
+  { level: 'DEGREE', label: 'Degree' },
+  { level: 'BTECH', label: 'B.Tech' },
+  { level: 'MCA', label: 'MCA' },
+  { level: 'MBA', label: 'MBA' },
+  { level: 'UNDERGRADUATE', label: 'Undergraduate (Other)' },
+  { level: 'POSTGRADUATE', label: 'Postgraduate (Other)' },
   { level: 'DOCTORATE', label: 'Doctorate' },
   { level: 'OTHER', label: 'Other qualification' },
 ];
+const EDUCATION_COURSES: Record<EducationLevel, string[]> = {
+  TENTH: ['SSC', 'CBSE 10th', 'ICSE 10th', 'Other'],
+  INTERMEDIATE: ['MPC', 'BiPC', 'CEC', 'MEC', 'HEC', '12th / PUC', 'Other'],
+  DIPLOMA: ['Diploma', 'Polytechnic', 'ITI', 'Other'],
+  DEGREE: ['B.A.', 'B.Com', 'B.Sc', 'BCA', 'BBA', 'Other'],
+  BTECH: ['B.Tech', 'B.E.', 'Other'],
+  MCA: ['MCA'],
+  MBA: ['MBA'],
+  UNDERGRADUATE: ['Bachelor’s degree', 'Other'],
+  POSTGRADUATE: ['M.A.', 'M.Com', 'M.Sc', 'M.Tech', 'M.E.', 'Master’s degree', 'Other'],
+  DOCTORATE: ['Ph.D.', 'Other'],
+  OTHER: ['Other'],
+};
+const COURSE_TYPES = [
+  { label: 'Full time', value: 'FULL_TIME' },
+  { label: 'Part time', value: 'PART_TIME' },
+  { label: 'Correspondence/Distance learning', value: 'DISTANCE' },
+] as const;
+const GRADING_SYSTEMS = [
+  { label: 'Percentage', value: 'PERCENTAGE' },
+  { label: 'CGPA', value: 'CGPA' },
+  { label: 'GPA', value: 'GPA' },
+  { label: 'Grades', value: 'GRADES' },
+  { label: 'Other', value: 'OTHER' },
+] as const;
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function projectMonthLabel(value: string | null) {
   if (!value) return '';
@@ -98,7 +127,9 @@ export default function CandidateProfileScreen() {
   const [projectSaving, setProjectSaving] = useState(false);
   const [expandedProjectIds, setExpandedProjectIds] = useState<Set<number>>(() => new Set());
   const [educationForm, setEducationForm] = useState({
-    level: 'TENTH' as EducationLevel, qualification: '', institution: '', graduationYear: '',
+    level: 'TENTH' as EducationLevel, institution: '', course: '',
+    specialization: '', courseType: 'FULL_TIME' as CandidateEducation['courseType'],
+    startYear: '', endYear: '', gradingSystem: '',
   });
   const [educationModalOpen, setEducationModalOpen] = useState(false);
   const [error, setError] = useState('');
@@ -111,6 +142,12 @@ export default function CandidateProfileScreen() {
   const [locationLoading, setLocationLoading] = useState(false);
 
   const reportPhotoError = useCallback((message: string) => setError(message), []);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timeoutId = setTimeout(() => setNotice(''), 3500);
+    return () => clearTimeout(timeoutId);
+  }, [notice]);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -143,35 +180,47 @@ export default function CandidateProfileScreen() {
   function openEducationEditor(entry?: CandidateEducation) {
     setEducationForm({
       level: entry?.level || 'TENTH',
-      qualification: entry?.qualification || '',
       institution: entry?.institution || '',
-      graduationYear: entry?.graduationYear?.toString() || '',
+      course: entry?.course || entry?.qualification || '',
+      specialization: entry?.specialization || '',
+      courseType: entry?.courseType || 'FULL_TIME',
+      startYear: entry?.startYear?.toString() || '',
+      endYear: (entry?.endYear ?? entry?.graduationYear)?.toString() || '',
+      gradingSystem: entry?.gradingSystem || '',
     });
     setEducationModalOpen(true);
     setError('');
   }
 
-  function saveEducationEntry() {
+  async function saveEducationEntry() {
+    const course = educationForm.course.trim();
+    const specialization = educationForm.specialization.trim();
     const updated: CandidateEducation = {
       level: educationForm.level,
-      qualification: educationForm.qualification.trim() || null,
+      qualification: course || null,
       institution: educationForm.institution.trim() || null,
-      graduationYear: educationForm.graduationYear ? Number(educationForm.graduationYear) : null,
+      course,
+      specialization: specialization || null,
+      courseType: educationForm.courseType || null,
+      startYear: educationForm.startYear ? Number(educationForm.startYear) : null,
+      endYear: educationForm.endYear ? Number(educationForm.endYear) : null,
+      graduationYear: educationForm.endYear ? Number(educationForm.endYear) : null,
+      gradingSystem: GRADING_SYSTEMS.find((item) => item.value === educationForm.gradingSystem)?.value || null,
     };
-    if (!updated.qualification && !updated.institution && updated.graduationYear == null) {
-      setError('Add a qualification, institution, or graduation year first.');
+    if (!updated.institution || !updated.course) {
+      setError('Add a university or institute and choose a course.');
       return;
     }
-    setProfile((current) => ({
-      ...current,
-      educationHistory: [
-        ...(current.educationHistory || []).filter((entry) => entry.level !== updated.level),
-        updated,
-      ],
-    }));
-    setEducationModalOpen(false);
-    setNotice('Education added. Save your profile to keep this change.');
-    setError('');
+    if (updated.startYear && updated.endYear && updated.endYear < updated.startYear) {
+      setError('The course end year must be on or after the starting year.');
+      return;
+    }
+    const educationHistory = [
+      ...(profile.educationHistory || []).filter((entry) => entry.level !== updated.level),
+      updated,
+    ];
+    const saved = await saveProfile({ ...profile, educationHistory }, 'Education saved successfully.');
+    if (saved) setEducationModalOpen(false);
   }
 
   function openProjectEditor(project?: CandidateProject) {
@@ -291,14 +340,14 @@ export default function CandidateProfileScreen() {
     });
   }
 
-  async function saveProfile() {
-    if (!profile.name.trim()) {
+  async function saveProfile(nextProfile: CandidateProfile = profile, successMessage = 'Your profile has been saved.') {
+    if (!nextProfile.name.trim()) {
       setError('Enter your name before saving.');
-      return;
+      return false;
     }
-    if (profile.phone && !isValidPhoneNumber(profile.phone)) {
+    if (nextProfile.phone && !isValidPhoneNumber(nextProfile.phone)) {
       setError('Enter a valid phone number using the selected country code.');
-      return;
+      return false;
     }
     setSaving(true);
     setError('');
@@ -307,18 +356,20 @@ export default function CandidateProfileScreen() {
       const saved = await apiJson<CandidateProfile>('/api/candidates/profile', {
         method: 'PUT',
         body: JSON.stringify({
-          ...profile,
-          name: profile.name.trim(),
-          educationHistory: profile.educationHistory || [],
-          phone: profile.phone || null,
-          graduationYear: profile.graduationYear ? Number(profile.graduationYear) : null,
-          experienceYears: profile.experienceYears == null ? null : Number(profile.experienceYears),
+          ...nextProfile,
+          name: nextProfile.name.trim(),
+          educationHistory: nextProfile.educationHistory || [],
+          phone: nextProfile.phone || null,
+          graduationYear: nextProfile.graduationYear ? Number(nextProfile.graduationYear) : null,
+          experienceYears: nextProfile.experienceYears == null ? null : Number(nextProfile.experienceYears),
         }),
       });
       setProfile({ ...saved, educationHistory: saved.educationHistory || [] });
-      setNotice('Your profile has been saved.');
+      setNotice(successMessage);
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save your profile.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -458,13 +509,13 @@ export default function CandidateProfileScreen() {
   if (loading) return <LoadingState label="Loading your profile…" />;
 
   return (
-    <Screen
-      title="Your profile"
-      subtitle="Keep your details current so employers can get to know you."
-      action={<Button compact variant="text" title="Sign out" onPress={() => void logout()} />}
-    >
+    <View style={styles.page}>
+      <Screen
+        title="Your profile"
+        subtitle="Keep your details current so employers can get to know you."
+        action={<Button compact variant="text" title="Sign out" onPress={() => void logout()} />}
+      >
       {error ? <Notice message={error} /> : null}
-      {notice ? <Notice message={notice} tone="success" /> : null}
       <Card>
         <SectionTitle>Personal details</SectionTitle>
         <Field label="Full name" autoComplete="name" onChangeText={(value) => update('name', value)} value={profile.name} />
@@ -502,8 +553,12 @@ export default function CandidateProfileScreen() {
           <View key={entry.level} style={styles.educationCard}>
             <View style={styles.educationCardCopy}>
               <Text style={styles.educationCardLevel}>{EDUCATION_LEVELS.find((item) => item.level === entry.level)?.label || 'Qualification'}</Text>
-              <Text style={styles.educationCardTitle}>{entry.qualification || 'Qualification'}</Text>
-              <Text style={styles.educationCardMeta}>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || 'Institution or year not added'}</Text>
+              <Text style={styles.educationCardTitle}>{entry.course || entry.qualification || 'Qualification'}</Text>
+              <Text style={styles.educationCardMeta}>{[
+                entry.specialization,
+                entry.institution,
+                entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear,
+              ].filter(Boolean).join(' · ') || 'Institution or year not added'}</Text>
             </View>
             <Button compact variant="text" title="Edit" onPress={() => openEducationEditor(entry)} />
           </View>
@@ -623,28 +678,67 @@ export default function CandidateProfileScreen() {
       <Modal visible={educationModalOpen} animationType="slide" onRequestClose={() => setEducationModalOpen(false)}>
         <Screen
           title="Education"
-          subtitle="Add a qualification the same way it appears on your resume."
+          subtitle="Details like course, university, and specialization help recruiters understand your background."
           action={<Button compact variant="text" title="Cancel" onPress={() => setEducationModalOpen(false)} />}
         >
           {error ? <Notice message={error} /> : null}
           <Card>
             <ChoiceField
-              label="Education level"
+              label="Education *"
               options={EDUCATION_LEVELS.map(({ level, label }) => ({ label, value: level }))}
-              onChange={(value) => setEducationForm({ ...educationForm, level: value as EducationLevel })}
+              onChange={(value) => setEducationForm({ ...educationForm, level: value as EducationLevel, course: '' })}
               value={educationForm.level}
             />
-            <Field label="Qualification" onChangeText={(value) => setEducationForm({ ...educationForm, qualification: value })} placeholder="e.g. B.Tech in Computer Science" value={educationForm.qualification} />
-            <Field label="School / institution" onChangeText={(value) => setEducationForm({ ...educationForm, institution: value })} placeholder="School, college, or university" value={educationForm.institution} />
+            <Field label="University/Institute *" onChangeText={(value) => setEducationForm({ ...educationForm, institution: value })} placeholder="Enter university or institute" value={educationForm.institution} />
             <ChoiceField
-              label="Graduation year"
-              options={GRADUATION_YEAR_OPTIONS}
-              onChange={(value) => setEducationForm({ ...educationForm, graduationYear: value })}
-              value={educationForm.graduationYear}
+              label="Course *"
+              options={[
+                { label: 'Select course', value: '' },
+                ...(educationForm.course && !EDUCATION_COURSES[educationForm.level].includes(educationForm.course)
+                  ? [{ label: educationForm.course, value: educationForm.course }]
+                  : []),
+                ...EDUCATION_COURSES[educationForm.level].map((course) => ({ label: course, value: course })),
+              ]}
+              onChange={(value) => setEducationForm({ ...educationForm, course: value })}
+              value={educationForm.course}
+            />
+            <Field label="Specialization" onChangeText={(value) => setEducationForm({ ...educationForm, specialization: value })} placeholder="Enter specialization" value={educationForm.specialization} />
+            <View style={styles.educationCourseType}>
+              <Text style={styles.educationFieldLabel}>Course type *</Text>
+              <View style={styles.educationRadioRow}>
+                {COURSE_TYPES.map((option) => (
+                  <Pressable
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: educationForm.courseType === option.value }}
+                    key={option.value}
+                    onPress={() => setEducationForm({ ...educationForm, courseType: option.value })}
+                    style={styles.educationRadioOption}
+                  >
+                    <View style={[styles.educationRadio, educationForm.courseType === option.value && styles.educationRadioSelected]}>
+                      {educationForm.courseType === option.value ? <View style={styles.educationRadioDot} /> : null}
+                    </View>
+                    <Text style={styles.educationRadioText}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <View style={styles.educationYearRow}>
+              <View style={styles.educationYearField}>
+                <ChoiceField label="Starting year" options={[{ label: 'Starting year', value: '' }, ...GRADUATION_YEAR_OPTIONS.filter((option) => option.value)]} onChange={(value) => setEducationForm({ ...educationForm, startYear: value })} value={educationForm.startYear} />
+              </View>
+              <Text style={styles.educationYearSeparator}>To</Text>
+              <View style={styles.educationYearField}>
+                <ChoiceField label="Ending year" options={[{ label: 'Ending year', value: '' }, ...GRADUATION_YEAR_OPTIONS.filter((option) => option.value)]} onChange={(value) => setEducationForm({ ...educationForm, endYear: value })} value={educationForm.endYear} />
+              </View>
+            </View>
+            <ChoiceField
+              label="Grading system"
+              options={[{ label: 'Select grading system', value: '' }, ...GRADING_SYSTEMS]}
+              onChange={(value) => setEducationForm({ ...educationForm, gradingSystem: value })}
+              value={educationForm.gradingSystem}
             />
           </Card>
-          <Button title="Save education" onPress={saveEducationEntry} />
-          <Text style={styles.modalHint}>Select “Save profile” after this to persist your education changes.</Text>
+          <Button title="Save" onPress={() => void saveEducationEntry()} loading={saving} />
         </Screen>
       </Modal>
       <Modal visible={projectModalOpen} animationType="slide" onRequestClose={() => setProjectModalOpen(false)}>
@@ -682,11 +776,15 @@ export default function CandidateProfileScreen() {
           }} /> : null}
         </Screen>
       </Modal>
-    </Screen>
+      </Screen>
+      {notice ? <View pointerEvents="none" style={styles.toastOverlay}><Notice message={notice} tone="success" /></View> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  toastOverlay: { position: 'absolute', top: 10, left: 16, right: 16, zIndex: 100, elevation: 10 },
   uploadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
   educationHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
   educationHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -697,6 +795,17 @@ const styles = StyleSheet.create({
   educationCardLevel: { color: colors.muted, fontSize: 10, fontWeight: '800' },
   educationCardTitle: { color: colors.midnight, fontSize: 13, fontWeight: '900' },
   educationCardMeta: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  educationCourseType: { gap: 8 },
+  educationFieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  educationRadioRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  educationRadioOption: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 32, maxWidth: '100%' },
+  educationRadio: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.muted, borderRadius: 9 },
+  educationRadioSelected: { borderColor: colors.blue },
+  educationRadioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.blue },
+  educationRadioText: { flexShrink: 1, color: colors.ink, fontSize: 12 },
+  educationYearRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  educationYearField: { flex: 1, minWidth: 0 },
+  educationYearSeparator: { paddingBottom: 15, color: colors.muted, fontSize: 12, fontWeight: '700' },
   projectsCard: { gap: 12 },
   projectHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   projectHeadingCopy: { flex: 1, gap: 6 },
@@ -707,7 +816,6 @@ const styles = StyleSheet.create({
   projectMeta: { color: colors.muted, fontSize: 11, lineHeight: 16 },
   projectDescription: { color: colors.ink, fontSize: 12, lineHeight: 18 },
   projectLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  modalHint: { paddingHorizontal: 12, color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   aiField: { gap: 4 },
   aiFieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   aiFieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },

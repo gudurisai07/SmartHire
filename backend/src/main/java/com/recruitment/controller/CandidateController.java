@@ -35,7 +35,8 @@ import java.util.concurrent.TimeUnit;
 @PreAuthorize("hasRole('CANDIDATE') or hasRole('ADMIN')")
 public class CandidateController {
     private static final Set<String> EDUCATION_LEVELS = Set.of(
-            "TENTH", "INTERMEDIATE", "DIPLOMA", "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE", "OTHER");
+            "TENTH", "INTERMEDIATE", "DIPLOMA", "DEGREE", "BTECH", "MCA", "MBA",
+            "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE", "OTHER");
     private final UserRepository users;
     private final CandidateRepository candidates;
     private final FileStorageService fileStorage;
@@ -87,13 +88,29 @@ public class CandidateController {
     private List<CandidateEducationEntry> profileEducationHistory(Candidate candidate) {
         if (!candidate.getEducationHistory().isEmpty()) {
             return candidate.getEducationHistory().stream()
-                    .map(entry -> new CandidateEducationEntry(entry.getLevel(), entry.getQualification(),
-                            entry.getInstitution(), entry.getGraduationYear()))
+                    .map(entry -> new CandidateEducationEntry(normalizeEducationLevel(entry), entry.getQualification(),
+                            entry.getInstitution(), entry.getGraduationYear(), entry.getCourse(),
+                            entry.getSpecialization(), entry.getCourseType(), entry.getStartYear(), entry.getEndYear(),
+                            entry.getGradingSystem()))
                     .toList();
         }
         if (candidate.getEducation() == null || candidate.getEducation().isBlank()) return List.of();
         return List.of(new CandidateEducationEntry(inferEducationLevel(candidate.getEducation()),
                 candidate.getEducation(), "", candidate.getGraduationYear()));
+    }
+
+    private String normalizeEducationLevel(CandidateEducation entry) {
+        String details = firstNonBlank(entry.getCourse(), entry.getQualification());
+        String normalized = details == null ? "" : details.toLowerCase(Locale.ROOT);
+        if ("UNDERGRADUATE".equals(entry.getLevel())) {
+            if (normalized.contains("b.tech") || normalized.contains("btech") || normalized.contains("b.e.")) return "BTECH";
+            return "DEGREE";
+        }
+        if ("POSTGRADUATE".equals(entry.getLevel())) {
+            if (normalized.contains("mca")) return "MCA";
+            if (normalized.contains("mba")) return "MBA";
+        }
+        return entry.getLevel();
     }
 
     private List<CandidateEducation> toEducationHistory(List<CandidateEducationEntry> entries) {
@@ -108,17 +125,35 @@ public class CandidateController {
                     && (entry.graduationYear() < 1900 || entry.graduationYear() > 2100)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid graduation year.");
             }
+            if ((entry.startYear() != null && (entry.startYear() < 1900 || entry.startYear() > 2100))
+                    || (entry.endYear() != null && (entry.endYear() < 1900 || entry.endYear() > 2100))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid education year.");
+            }
+            Integer startYear = entry.startYear();
+            Integer endYear = entry.endYear() == null ? entry.graduationYear() : entry.endYear();
+            if (startYear != null && endYear != null && endYear < startYear) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Education end year must be on or after the start year.");
+            }
+            String course = trimToNull(entry.course(), 180);
+            String specialization = trimToNull(entry.specialization(), 180);
             String qualification = trimToNull(entry.qualification(), 180);
+            if (qualification == null) qualification = firstNonBlank(course, specialization);
             String institution = trimToNull(entry.institution(), 240);
-            if (qualification == null && institution == null && entry.graduationYear() == null) continue;
-            byLevel.put(level, new CandidateEducation(level, qualification, institution, entry.graduationYear()));
+            Integer graduationYear = endYear == null ? entry.graduationYear() : endYear;
+            String courseType = trimToNull(entry.courseType(), 32);
+            String gradingSystem = trimToNull(entry.gradingSystem(), 40);
+            if (qualification == null && institution == null && graduationYear == null && course == null
+                    && specialization == null && courseType == null && startYear == null && endYear == null
+                    && gradingSystem == null) continue;
+            byLevel.put(level, new CandidateEducation(level, qualification, institution, graduationYear, course,
+                    specialization, courseType, startYear, endYear, gradingSystem));
         }
         return new ArrayList<>(byLevel.values());
     }
 
     private CandidateEducation highestEducation(List<CandidateEducation> history) {
         List<String> order = List.of("OTHER", "TENTH", "INTERMEDIATE", "DIPLOMA",
-                "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE");
+                "UNDERGRADUATE", "DEGREE", "BTECH", "POSTGRADUATE", "MCA", "MBA", "DOCTORATE");
         return history.stream()
                 .max(java.util.Comparator.comparingInt(entry -> order.indexOf(entry.getLevel())))
                 .orElse(null);
@@ -136,11 +171,15 @@ public class CandidateController {
                 || value.contains("hsc") || value.contains("puc")) return "INTERMEDIATE";
         if (value.contains("diploma") || value.contains("iti")) return "DIPLOMA";
         if (value.contains("phd") || value.contains("doctor")) return "DOCTORATE";
-        if (value.contains("postgraduate") || value.contains("master") || value.contains("mca") || value.contains("mba")
+        if (value.contains("mca")) return "MCA";
+        if (value.contains("mba")) return "MBA";
+        if (value.contains("b.tech") || value.contains("btech")) return "BTECH";
+        if (value.equals("degree")) return "DEGREE";
+        if (value.contains("postgraduate") || value.contains("master")
                 || value.contains("m.tech") || value.contains("m.e.")) return "POSTGRADUATE";
-        if (value.contains("bachelor") || value.contains("undergraduate") || value.contains("degree") || value.contains("b.tech")
+        if (value.contains("bachelor") || value.contains("undergraduate") || value.contains("degree")
                 || value.contains("b.e.") || value.contains("bca") || value.contains("bba")
-                || value.contains("b.sc") || value.contains("b.com") || value.contains("b.a.")) return "UNDERGRADUATE";
+                || value.contains("b.sc") || value.contains("b.com") || value.contains("b.a.")) return "DEGREE";
         return "OTHER";
     }
 

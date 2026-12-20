@@ -47,7 +47,7 @@ public class OllamaService implements AiService {
                 "workExperience (string array), experienceYears (number string or empty string), projects (array), strengths (array), " +
                 "weaknesses (array), missingSkills (array), resumeQualityScore (integer 0-100), " +
                 "formattingSuggestions (array), recommendedImprovements (array). Keep each array to at most 2 concise items. " +
-                "Use education level values TENTH, INTERMEDIATE, DIPLOMA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER. " +
+                "Use education level values TENTH, INTERMEDIATE, DIPLOMA, DEGREE, BTECH, MCA, MBA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER. " +
                 "Use a four-digit graduation year or empty string. Use empty strings, objects, or arrays when not supported by the resume. Resume:\n"+
                 limitText(resumeText,12_000);
         try {

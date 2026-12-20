@@ -16,10 +16,18 @@ public class ProfileDtos {
             String professionalSummary, String resumePath, String photoPath, String resumeFileName,
             Double latitude, Double longitude, List<@Valid CandidateEducationEntry> educationHistory) {}
     public record CandidateEducationEntry(
-            @Pattern(regexp="TENTH|INTERMEDIATE|DIPLOMA|UNDERGRADUATE|POSTGRADUATE|DOCTORATE|OTHER") String level,
+            @Pattern(regexp="TENTH|INTERMEDIATE|DIPLOMA|DEGREE|BTECH|MCA|MBA|UNDERGRADUATE|POSTGRADUATE|DOCTORATE|OTHER") String level,
             @Size(max=180) String qualification, @Size(max=240) String institution,
             @Min(1900) @Max(2100)
-                                          Integer graduationYear) {}
+                                          Integer graduationYear,
+            @Size(max=180) String course, @Size(max=180) String specialization,
+            @Pattern(regexp="FULL_TIME|PART_TIME|DISTANCE") String courseType,
+            @Min(1900) @Max(2100) Integer startYear, @Min(1900) @Max(2100) Integer endYear,
+            @Pattern(regexp="PERCENTAGE|CGPA|GPA|GRADES|OTHER") String gradingSystem) {
+        public CandidateEducationEntry(String level, String qualification, String institution, Integer graduationYear) {
+            this(level, qualification, institution, graduationYear, null, null, null, null, null, null);
+        }
+    }
     public record RecruiterProfile(
             @NotBlank String name, @NotBlank String email, String phone,
             @NotBlank @Size(max=150) String companyName, String companyDescription,

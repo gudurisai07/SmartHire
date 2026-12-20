@@ -16,10 +16,39 @@ const EDUCATION_HISTORY_LEVELS = [
   ['TENTH', '10th / SSC'],
   ['INTERMEDIATE', 'Intermediate / 12th'],
   ['DIPLOMA', 'Diploma / ITI'],
-  ['UNDERGRADUATE', 'Degree / B.Tech'],
-  ['POSTGRADUATE', 'MCA / MBA / Master’s'],
+  ['DEGREE', 'Degree'],
+  ['BTECH', 'B.Tech'],
+  ['MCA', 'MCA'],
+  ['MBA', 'MBA'],
+  ['UNDERGRADUATE', 'Undergraduate (Other)'],
+  ['POSTGRADUATE', 'Postgraduate (Other)'],
   ['DOCTORATE', 'Doctorate'],
   ['OTHER', 'Other qualification']
+];
+const EDUCATION_COURSES = {
+  TENTH: ['SSC', 'CBSE 10th', 'ICSE 10th', 'Other'],
+  INTERMEDIATE: ['MPC', 'BiPC', 'CEC', 'MEC', 'HEC', '12th / PUC', 'Other'],
+  DIPLOMA: ['Diploma', 'Polytechnic', 'ITI', 'Other'],
+  DEGREE: ['B.A.', 'B.Com', 'B.Sc', 'BCA', 'BBA', 'Other'],
+  BTECH: ['B.Tech', 'B.E.', 'Other'],
+  MCA: ['MCA'],
+  MBA: ['MBA'],
+  UNDERGRADUATE: ['Bachelor’s degree', 'Other'],
+  POSTGRADUATE: ['M.A.', 'M.Com', 'M.Sc', 'M.Tech', 'M.E.', 'Master’s degree', 'Other'],
+  DOCTORATE: ['Ph.D.', 'Other'],
+  OTHER: ['Other']
+};
+const COURSE_TYPES = [
+  ['FULL_TIME', 'Full time'],
+  ['PART_TIME', 'Part time'],
+  ['DISTANCE', 'Correspondence/Distance learning']
+];
+const GRADING_SYSTEMS = [
+  ['PERCENTAGE', 'Percentage'],
+  ['CGPA', 'CGPA'],
+  ['GPA', 'GPA'],
+  ['GRADES', 'Grades'],
+  ['OTHER', 'Other']
 ];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function projectMonthLabel(value) {
@@ -406,7 +435,10 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [projectEditingId, setProjectEditingId] = useState(null);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [projectExpandedIds, setProjectExpandedIds] = useState(() => new Set());
-  const [educationForm, setEducationForm] = useState({ level: 'TENTH', qualification: '', institution: '', graduationYear: '' });
+  const [educationForm, setEducationForm] = useState({
+    level: 'TENTH', institution: '', course: '', specialization: '',
+    courseType: 'FULL_TIME', startYear: '', endYear: '', gradingSystem: ''
+  });
   const [educationModalOpen, setEducationModalOpen] = useState(false);
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -463,6 +495,11 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [notice, setNotice] = useState('');
 
   useEffect(() => setView(initialView), [initialView]);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timeoutId = window.setTimeout(() => setNotice(''), 3500);
+    return () => window.clearTimeout(timeoutId);
+  }, [notice]);
   useEffect(() => {
     if (historyReportId) historyReportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [historyReportId, historyReport]);
@@ -587,7 +624,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const profileCompletion = profile ? Math.round((completedProfileItems.length / profileChecklist.length) * 100) : null;
   const profileNextSteps = profileChecklist.filter(([, , value]) => value == null || String(value).trim() === '').slice(0, 3);
   const dashboardEducation = [...(profile?.educationHistory || [])]
-    .filter((entry) => entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
+    .filter((entry) => entry.course?.trim() || entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
     .sort((left, right) => {
       const leftOrder = EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === left.level);
       const rightOrder = EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === right.level);
@@ -603,7 +640,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     });
   }
   const profileEducationEntries = [...(profileForm.educationHistory || [])]
-    .filter((entry) => entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
+    .filter((entry) => entry.course?.trim() || entry.qualification?.trim() || entry.institution?.trim() || entry.graduationYear)
     .sort((left, right) => EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === left.level)
       - EDUCATION_HISTORY_LEVELS.findIndex(([level]) => level === right.level));
   const dashboardSkills = (profile?.skills || '')
@@ -622,34 +659,74 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   function openEducationEditor(entry = null) {
     setEducationForm({
       level: entry?.level || 'TENTH',
-      qualification: entry?.qualification || '',
       institution: entry?.institution || '',
-      graduationYear: entry?.graduationYear?.toString() || ''
+      course: entry?.course || entry?.qualification || '',
+      specialization: entry?.specialization || '',
+      courseType: entry?.courseType || 'FULL_TIME',
+      startYear: entry?.startYear?.toString() || '',
+      endYear: (entry?.endYear ?? entry?.graduationYear)?.toString() || '',
+      gradingSystem: entry?.gradingSystem || ''
     });
     setEducationModalOpen(true);
     setError('');
   }
 
-  function saveEducationEntry() {
+  async function saveEducationEntry() {
     const updated = {
       level: educationForm.level,
-      qualification: educationForm.qualification.trim(),
+      qualification: educationForm.course.trim(),
       institution: educationForm.institution.trim(),
-      graduationYear: educationForm.graduationYear ? Number(educationForm.graduationYear) : null
+      course: educationForm.course,
+      specialization: educationForm.specialization.trim(),
+      courseType: educationForm.courseType || null,
+      startYear: educationForm.startYear ? Number(educationForm.startYear) : null,
+      endYear: educationForm.endYear ? Number(educationForm.endYear) : null,
+      graduationYear: educationForm.endYear ? Number(educationForm.endYear) : null,
+      gradingSystem: educationForm.gradingSystem || null
     };
-    if (!updated.qualification && !updated.institution && !updated.graduationYear) {
-      showError('Add a qualification, institution, or graduation year first.');
+    if (!updated.institution || !updated.course) {
+      showError('Add a university or institute and choose a course.');
       return;
     }
-    setProfileForm((current) => ({
-      ...current,
+    if (updated.startYear && updated.endYear && updated.endYear < updated.startYear) {
+      showError('The course end year must be on or after the starting year.');
+      return;
+    }
+    const nextProfile = {
+      ...profileForm,
       educationHistory: [
-        ...(current.educationHistory || []).filter((entry) => entry.level !== updated.level),
+        ...(profileForm.educationHistory || []).filter((entry) => entry.level !== updated.level),
         updated
       ]
-    }));
-    setEducationModalOpen(false);
-    showMessage('Education added. Save your profile to keep this change.');
+    };
+    if (!nextProfile.name?.trim()) {
+      showError('Enter your name before saving education.');
+      return;
+    }
+    if (!isPhoneNumberValid(nextProfile.phone)) {
+      showError('Enter a valid phone number for the selected country.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const saved = await api('/api/candidates/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          ...nextProfile,
+          phone: normalizePhoneNumber(nextProfile.phone)
+        })
+      });
+      setProfile(saved);
+      setProfileForm(saved);
+      setEducationModalOpen(false);
+      showMessage('Education saved successfully.');
+    } catch (reason) {
+      showError(reason.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function openProjectEditor(project = null) {
@@ -1202,9 +1279,9 @@ function CandidateWorkspace({ initialView = 'overview' }) {
                   {dashboardEducation.length > 0 && <div className="resume-detail-block"><h3>Education</h3><div className="resume-education-list">
                     {dashboardEducation.map((entry, index) => {
                       const levelLabel = EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification';
-                      return <div className="resume-education-row" key={`${entry.level || 'legacy'}-${entry.graduationYear || index}`}>
-                        <strong>{entry.qualification || levelLabel}</strong>
-                        <span>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || levelLabel}</span>
+                      return <div className="resume-education-row" key={`${entry.level || 'legacy'}-${entry.endYear || entry.graduationYear || index}`}>
+                        <strong>{entry.course || entry.qualification || levelLabel}</strong>
+                        <span>{[entry.specialization, entry.institution, entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear].filter(Boolean).join(' · ') || levelLabel}</span>
                       </div>;
                     })}
                   </div></div>}
@@ -1288,8 +1365,8 @@ function CandidateWorkspace({ initialView = 'overview' }) {
                 {profileEducationEntries.map((entry) => <article className="education-profile-card" key={entry.level}>
                   <div className="education-profile-copy">
                     <span>{EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification'}</span>
-                    <h4>{entry.qualification || 'Qualification'}</h4>
-                    <p>{[entry.institution, entry.graduationYear].filter(Boolean).join(' · ') || 'Institution or year not added'}</p>
+                    <h4>{entry.course || entry.qualification || 'Qualification'}</h4>
+                    <p>{[entry.specialization, entry.institution, entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear].filter(Boolean).join(' · ') || 'Institution or year not added'}</p>
                   </div>
                   <button type="button" className="icon-action-button" aria-label={`Edit ${entry.qualification || 'education'}`} onClick={() => openEducationEditor(entry)}><i className="bi bi-pencil-square" aria-hidden="true" /></button>
                 </article>)}
@@ -1507,14 +1584,36 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
       {educationModalOpen && <div className="modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setEducationModalOpen(false); }}>
         <section className="apply-modal education-edit-modal" role="dialog" aria-modal="true" aria-labelledby="education-edit-title">
-          <button type="button" className="modal-close" aria-label="Close" onClick={() => setEducationModalOpen(false)}>×</button>
+          <button type="button" className="modal-close" aria-label="Close" disabled={busy} onClick={() => setEducationModalOpen(false)}>×</button>
           <p className="eyebrow">PROFILE EDUCATION</p><h2 id="education-edit-title">Education</h2>
-          <label>Education level<select value={educationForm.level} onChange={(event) => setEducationForm({ ...educationForm, level: event.target.value })}>{EDUCATION_HISTORY_LEVELS.map(([level, label]) => <option key={level} value={level}>{label}</option>)}</select></label>
-          <label>Qualification<input value={educationForm.qualification} onChange={(event) => setEducationForm({ ...educationForm, qualification: event.target.value })} placeholder="e.g. B.Tech in Computer Science" /></label>
-          <label>School / institution<input value={educationForm.institution} onChange={(event) => setEducationForm({ ...educationForm, institution: event.target.value })} placeholder="School, college, or university" /></label>
-          <label>Graduation year<select value={educationForm.graduationYear} onChange={(event) => setEducationForm({ ...educationForm, graduationYear: event.target.value })}><option value="">Not specified</option>{GRADUATION_YEAR_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
-          <div className="form-actions"><button type="button" className="primary-button compact-button" onClick={saveEducationEntry}>Save education</button><button type="button" className="secondary-button compact-button" onClick={() => setEducationModalOpen(false)}>Cancel</button></div>
-          <p className="muted-copy">After saving this entry, select “Save profile” to persist all profile changes.</p>
+          <p className="muted-copy">Details like course, university, and specialization help recruiters understand your background.</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <label>Education *<select value={educationForm.level} onChange={(event) => setEducationForm({ ...educationForm, level: event.target.value, course: '' })}>{EDUCATION_HISTORY_LEVELS.map(([level, label]) => <option key={level} value={level}>{label}</option>)}</select></label>
+          <label>University/Institute *<input maxLength="240" required value={educationForm.institution} onChange={(event) => setEducationForm({ ...educationForm, institution: event.target.value })} placeholder="Enter university or institute" /></label>
+          <label>Course *<select required value={educationForm.course} onChange={(event) => setEducationForm({ ...educationForm, course: event.target.value })}>
+            <option value="">Select course</option>
+            {educationForm.course && !(EDUCATION_COURSES[educationForm.level] || []).includes(educationForm.course) && <option value={educationForm.course}>{educationForm.course}</option>}
+            {(EDUCATION_COURSES[educationForm.level] || []).map((course) => <option key={course} value={course}>{course}</option>)}
+          </select></label>
+          <label>Specialization<input maxLength="180" value={educationForm.specialization} onChange={(event) => setEducationForm({ ...educationForm, specialization: event.target.value })} placeholder="Select or enter specialization" /></label>
+          <fieldset className="education-course-type">
+            <legend>Course type *</legend>
+            <div>{COURSE_TYPES.map(([value, label]) => <label key={value}><input type="radio" name="education-course-type" value={value} checked={educationForm.courseType === value} onChange={() => setEducationForm({ ...educationForm, courseType: value })} /><span>{label}</span></label>)}</div>
+          </fieldset>
+          <div className="education-duration-fields">
+            <label>Course duration
+              <span className="education-year-range">
+                <select aria-label="Starting year" value={educationForm.startYear} onChange={(event) => setEducationForm({ ...educationForm, startYear: event.target.value })}><option value="">Starting year</option>{GRADUATION_YEAR_OPTIONS.slice().reverse().map((year) => <option key={year} value={year}>{year}</option>)}</select>
+                <span>To</span>
+                <select aria-label="Ending year" value={educationForm.endYear} onChange={(event) => setEducationForm({ ...educationForm, endYear: event.target.value })}><option value="">Ending year</option>{GRADUATION_YEAR_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}</select>
+              </span>
+            </label>
+          </div>
+          <label>Grading system<select value={educationForm.gradingSystem} onChange={(event) => setEducationForm({ ...educationForm, gradingSystem: event.target.value })}><option value="">Select grading system</option>{GRADING_SYSTEMS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <div className="form-actions">
+            <button type="button" className="primary-button compact-button" disabled={busy} onClick={() => void saveEducationEntry()}>{busy ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="secondary-button compact-button" disabled={busy} onClick={() => setEducationModalOpen(false)}>Cancel</button>
+          </div>
         </section>
       </div>}
 

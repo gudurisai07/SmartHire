@@ -96,7 +96,7 @@ public class GeminiService implements AiService {
     @Override public JsonNode analyzeResume(String resumeText) {
         return generateJson("Analyze this real resume using only explicit facts. Extract phone, location, professionalSummary, technicalSkills, education, " +
                 "educationHistory, workExperience and total experienceYears when clearly supported. educationHistory must use level values " +
-                "TENTH, INTERMEDIATE, DIPLOMA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER, with qualification, institution, and " +
+                "TENTH, INTERMEDIATE, DIPLOMA, DEGREE, BTECH, MCA, MBA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER, with qualification, institution, and " +
                 "graduationYear as a four-digit year string or empty string. Return experienceYears as a number string or empty string. " +
                 "Never invent contact details, degrees, dates, employers, experience, or skills; leave unknown values empty. " +
                 "Provide resumeQualityScore and atsScore from 0 to 100 using a fair rubric for readability, structure, measurable impact, " +

@@ -143,7 +143,8 @@ public class AiController {
         Map<String, CandidateEducation> byLevel = new LinkedHashMap<>();
         for (CandidateEducation entry : existing) {
             byLevel.put(entry.getLevel(), new CandidateEducation(entry.getLevel(), entry.getQualification(),
-                    entry.getInstitution(), entry.getGraduationYear()));
+                    entry.getInstitution(), entry.getGraduationYear(), entry.getCourse(), entry.getSpecialization(),
+                    entry.getCourseType(), entry.getStartYear(), entry.getEndYear(), entry.getGradingSystem()));
         }
         if (analyzed != null && analyzed.isArray()) analyzed.forEach(entry -> mergeEducationEntry(byLevel, entry));
         else if (analyzed != null && analyzed.isTextual()) mergeEducationEntry(byLevel, analyzed);
@@ -190,14 +191,20 @@ public class AiController {
             if (!java.util.Objects.equals(left.getLevel(), right.getLevel())
                     || !java.util.Objects.equals(left.getQualification(), right.getQualification())
                     || !java.util.Objects.equals(left.getInstitution(), right.getInstitution())
-                    || !java.util.Objects.equals(left.getGraduationYear(), right.getGraduationYear())) return false;
+                    || !java.util.Objects.equals(left.getGraduationYear(), right.getGraduationYear())
+                    || !java.util.Objects.equals(left.getCourse(), right.getCourse())
+                    || !java.util.Objects.equals(left.getSpecialization(), right.getSpecialization())
+                    || !java.util.Objects.equals(left.getCourseType(), right.getCourseType())
+                    || !java.util.Objects.equals(left.getStartYear(), right.getStartYear())
+                    || !java.util.Objects.equals(left.getEndYear(), right.getEndYear())
+                    || !java.util.Objects.equals(left.getGradingSystem(), right.getGradingSystem())) return false;
         }
         return true;
     }
 
     private CandidateEducation highestEducation(List<CandidateEducation> history) {
         List<String> order = List.of("OTHER", "TENTH", "INTERMEDIATE", "DIPLOMA",
-                "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE");
+                "UNDERGRADUATE", "DEGREE", "BTECH", "POSTGRADUATE", "MCA", "MBA", "DOCTORATE");
         return history.stream()
                 .max(java.util.Comparator.comparingInt(entry -> order.indexOf(entry.getLevel())))
                 .orElse(null);
@@ -209,6 +216,11 @@ public class AiController {
     }
 
     private String educationLevel(String value) {
+        String explicitLevel = value.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+        if (List.of("TENTH", "INTERMEDIATE", "DIPLOMA", "DEGREE", "BTECH", "MCA", "MBA",
+                "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE", "OTHER").contains(explicitLevel)) {
+            return explicitLevel;
+        }
         String level = value.toLowerCase(Locale.ROOT);
         String normalized = level.replaceAll("[^a-z0-9]+", " ").trim();
         if (normalized.contains("10th") || normalized.contains("class 10") || normalized.contains("grade 10")
@@ -222,13 +234,17 @@ public class AiController {
                 || normalized.contains("hsc") || normalized.contains("puc")) return "INTERMEDIATE";
         if (normalized.contains("diploma") || normalized.contains("iti")) return "DIPLOMA";
         if (normalized.contains("phd") || normalized.contains("doctor")) return "DOCTORATE";
+        if (normalized.contains("mca")) return "MCA";
+        if (normalized.contains("mba")) return "MBA";
+        if (normalized.contains("b tech") || normalized.contains("btech")) return "BTECH";
         if (normalized.contains("postgraduate") || normalized.contains("post graduate") || normalized.contains("master")
-                || normalized.contains("mca") || normalized.contains("mba") || normalized.contains("m tech")
+                || normalized.contains("m tech")
                 || normalized.contains("m e")) return "POSTGRADUATE";
+        if (normalized.equals("degree")) return "DEGREE";
         if (normalized.contains("bachelor") || normalized.contains("undergraduate") || normalized.contains("degree")
-                || normalized.contains("b tech") || normalized.contains("btech") || normalized.contains("b e")
+                || normalized.contains("b e")
                 || normalized.contains("bca") || normalized.contains("bba") || normalized.contains("b sc")
-                || normalized.contains("b com") || normalized.contains("b a")) return "UNDERGRADUATE";
+                || normalized.contains("b com") || normalized.contains("b a")) return "DEGREE";
         return "OTHER";
     }
 

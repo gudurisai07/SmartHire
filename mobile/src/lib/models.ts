@@ -41,6 +41,10 @@ export type EducationLevel =
   | 'TENTH'
   | 'INTERMEDIATE'
   | 'DIPLOMA'
+  | 'DEGREE'
+  | 'BTECH'
+  | 'MCA'
+  | 'MBA'
   | 'UNDERGRADUATE'
   | 'POSTGRADUATE'
   | 'DOCTORATE'
@@ -51,6 +55,12 @@ export type CandidateEducation = {
   qualification: string | null;
   institution: string | null;
   graduationYear: number | null;
+  course?: string | null;
+  specialization?: string | null;
+  courseType?: 'FULL_TIME' | 'PART_TIME' | 'DISTANCE' | null;
+  startYear?: number | null;
+  endYear?: number | null;
+  gradingSystem?: 'PERCENTAGE' | 'CGPA' | 'GPA' | 'GRADES' | 'OTHER' | null;
 };
 
 export type Application = {
