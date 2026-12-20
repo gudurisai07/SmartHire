@@ -9,7 +9,12 @@ export const API_URL = (import.meta.env.VITE_API_URL || defaultApiUrl)
   .replace(/\/$/, '');
 
 function apiRequestUrl(path) {
-  const usesSameOriginProxy = import.meta.env.DEV || isVercelApp;
+  // The refresh token is an HttpOnly cookie. Route only authentication calls
+  // through Vercel so that cookie remains first-party to the frontend. All
+  // other requests can go straight to Render with the access token, avoiding
+  // an extra proxy hop (and Vercel request limits for uploads/media).
+  const usesSameOriginProxy = import.meta.env.DEV
+    || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password'));
   return `${usesSameOriginProxy ? '' : API_URL}${path}`;
 }
 
