@@ -21,6 +21,7 @@ export default function ChatDesk({ role }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const feedRef = useRef(null);
+  const inputRef = useRef(null);
   const endpoint = `/api/chat/${role.toLowerCase()}/messages`;
 
   useEffect(() => {
@@ -57,28 +58,44 @@ export default function ChatDesk({ role }) {
   }
 
   const candidate = role === 'CANDIDATE';
+  const assistantTitle = candidate ? 'Career assistant' : 'Hiring assistant';
   return (
-    <section className="panel chat-desk" aria-label={`${candidate ? 'Career' : 'Hiring'} assistant`}>
+    <section className="panel chat-desk" aria-label={assistantTitle}>
       <header className="chat-desk-header">
-        <div className="chat-assistant-mark" aria-hidden="true">S</div>
-        <div>
-          <p className="eyebrow">{candidate ? 'CAREER SUPPORT' : 'HIRING SUPPORT'}</p>
-          <h2>{candidate ? 'Career assistant' : 'Recruiter assistant'}</h2>
-          <p className="chat-assistant-status"><span /> Your private SmartHire chat</p>
+        <div className="chat-assistant-mark" aria-hidden="true"><span>S</span></div>
+        <div className="chat-heading-copy">
+          <p className="eyebrow">SMARTHIRE AI</p>
+          <h2>{assistantTitle}</h2>
         </div>
+        <div className="chat-engine-pill"><span /> Gemini <span className="chat-engine-private">· Private</span></div>
       </header>
       {error && <p className="notice error-notice" role="alert">{error}</p>}
-      {loading ? <p className="empty-state" role="status">Loading your saved conversation…</p> : (
-        <div className="chat-feed" ref={feedRef} aria-live="polite">
+      {loading ? (
+        <div className="chat-loading" role="status">
+          <span className="chat-loading-orbit" aria-hidden="true"><span /></span>
+          <p>Loading your conversation</p>
+        </div>
+      ) : (
+        <div className="chat-feed" ref={feedRef} role="log" aria-live="polite" aria-relevant="additions text">
           {!messages.length && <div className="chat-welcome">
-            <span className="chat-welcome-spark" aria-hidden="true">✦</span>
-            <h3>{candidate ? 'What would you like help with?' : 'How can I help with your hiring work?'}</h3>
-            <p>{candidate
-              ? 'Ask for practical support with your resume, applications, or interview preparation.'
-              : 'Get thoughtful support with job descriptions, structured interviews, and hiring operations.'}</p>
+            <div className="chat-welcome-spark" aria-hidden="true"><span>✦</span></div>
+            <p className="chat-welcome-kicker">{candidate ? 'YOUR CAREER, WITH CLARITY' : 'YOUR HIRING, WITH CLARITY'}</p>
+            <h3>{candidate ? 'What can I help you with?' : 'What are you hiring for?'}</h3>
+            <p className="chat-welcome-copy">{candidate
+              ? 'Get practical, personalized guidance for your next career step.'
+              : 'Get thoughtful help with job posts, candidate review, and interviews.'}</p>
             <div className="chat-suggestions">
               {suggestions[role].map((suggestion) => (
-                <button key={suggestion} type="button" onClick={() => setDraft(suggestion)}>{suggestion}</button>
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    setDraft(suggestion);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <span>{suggestion}</span><span className="chat-suggestion-arrow" aria-hidden="true">↗</span>
+                </button>
               ))}
             </div>
           </div>}
@@ -89,42 +106,47 @@ export default function ChatDesk({ role }) {
                 <p>{exchange.userMessage}</p>
               </div>
               <div className="chat-message assistant-message">
-                <span className="chat-message-label"><span className="chat-mini-mark">S</span> SmartHire</span>
+                <span className="chat-message-label"><span className="chat-mini-mark">S</span> SmartHire <span>· Gemini</span></span>
                 <p>{exchange.assistantMessage}</p>
               </div>
             </article>
           ))}
-          {sending && <div className="chat-message assistant-message chat-thinking" role="status">
-            <span className="chat-message-label"><span className="chat-mini-mark">S</span> SmartHire</span>
-            <p>Thinking through your question…</p>
+          {sending && <div className="chat-thinking" role="status">
+            <span className="chat-mini-mark">S</span>
+            <span className="chat-thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+            <span className="visually-hidden">SmartHire is preparing a response</span>
           </div>}
         </div>
       )}
-      <div className="chat-disclaimer">
-        AI can make mistakes. Don’t share passwords or sensitive personal information.
+      <div className="chat-compose-area">
+        <form className="chat-composer" onSubmit={sendMessage}>
+          <label className="visually-hidden" htmlFor={`${role.toLowerCase()}-chat-input`}>Message SmartHire</label>
+          <textarea
+            ref={inputRef}
+            id={`${role.toLowerCase()}-chat-input`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                void sendMessage();
+              }
+            }}
+            placeholder={candidate ? 'Message your career assistant…' : 'Message your hiring assistant…'}
+            maxLength={2000}
+            rows={2}
+            disabled={loading || sending}
+          />
+          <button type="submit" className="chat-send-button" disabled={loading || sending || !draft.trim()} aria-label="Send message">
+            {sending ? <span className="chat-send-spinner" aria-hidden="true" /> : <span aria-hidden="true">↑</span>}
+          </button>
+        </form>
+        <div className="chat-composer-foot">
+          <span>Enter to send <i /> Shift + Enter for a new line</span>
+          <span>{draft.length}/2000</span>
+        </div>
+        <p className="chat-disclaimer">Gemini can make mistakes. Don’t share passwords or sensitive personal information.</p>
       </div>
-      <form className="chat-composer" onSubmit={sendMessage}>
-        <label className="visually-hidden" htmlFor={`${role.toLowerCase()}-chat-input`}>Message SmartHire</label>
-        <textarea
-          id={`${role.toLowerCase()}-chat-input`}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              void sendMessage();
-            }
-          }}
-          placeholder={candidate ? 'Ask about your next career step…' : 'Ask about your hiring workflow…'}
-          maxLength={2000}
-          rows={2}
-          disabled={loading || sending}
-        />
-        <button type="submit" className="chat-send-button" disabled={loading || sending || !draft.trim()} aria-label="Send message">
-          {sending ? <span className="chat-send-spinner" aria-hidden="true" /> : <span aria-hidden="true">↑</span>}
-        </button>
-      </form>
-      <div className="chat-composer-foot"><span>Enter to send · Shift + Enter for a new line</span><span>{draft.length}/2000</span></div>
     </section>
   );
 }

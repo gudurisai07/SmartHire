@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -94,11 +95,18 @@ export function ChatScreen({ role }: { role: ChatRole }) {
         style={styles.container}
       >
         <View style={styles.header}>
-          <View style={styles.headerMark}><Text style={styles.headerMarkText}>S</Text></View>
+          <Image
+            accessibilityLabel="SmartHire logo"
+            source={require('../../assets/images/icon.png')}
+            style={styles.headerMark}
+          />
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>{isCandidate ? 'CAREER SUPPORT' : 'HIRING SUPPORT'}</Text>
+            <Text style={styles.eyebrow}>SMARTHIRE AI</Text>
             <Text style={styles.title}>{isCandidate ? 'Career assistant' : 'Hiring assistant'}</Text>
-            <Text style={styles.subtitle}>Private SmartHire chat · history saved</Text>
+            <View style={styles.statusRow}>
+              <View style={styles.statusDot} />
+              <Text style={styles.subtitle}>Gemini · Private chat</Text>
+            </View>
           </View>
         </View>
         {error ? <Notice message={error} /> : null}
@@ -144,13 +152,13 @@ export function ChatScreen({ role }: { role: ChatRole }) {
           {messages.map((exchange) => (
             <View key={exchange.id} style={styles.exchange}>
               <View style={styles.userBubble}>
-                <Text style={styles.messageLabel}>YOU</Text>
+                <Text style={styles.userMessageLabel}>YOU</Text>
                 <Text style={styles.userText}>{exchange.userMessage}</Text>
               </View>
               <View style={styles.assistantRow}>
                 <View style={styles.assistantMark}><Text style={styles.assistantMarkText}>S</Text></View>
                 <View style={styles.assistantBubble}>
-                  <Text style={styles.messageLabel}>SMARTHIRE</Text>
+                  <Text style={styles.assistantMessageLabel}>SMARTHIRE · GEMINI</Text>
                   <Text style={styles.assistantText}>{exchange.assistantMessage}</Text>
                 </View>
               </View>
@@ -209,41 +217,44 @@ export function ChatScreen({ role }: { role: ChatRole }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, paddingHorizontal: 18, paddingTop: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16 },
-  headerMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: colors.midnight },
-  headerMarkText: { color: colors.lime, fontSize: 22, fontWeight: '900' },
+  container: { flex: 1, paddingHorizontal: 14, paddingTop: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12, padding: 13, borderWidth: 1, borderColor: colors.line, borderRadius: 19, backgroundColor: colors.white, shadowColor: colors.midnight, shadowOpacity: 0.045, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  headerMark: { width: 43, height: 43, borderWidth: 1, borderColor: colors.line, borderRadius: 14 },
   headerCopy: { flex: 1, gap: 2 },
-  eyebrow: { color: colors.blue, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
-  title: { color: colors.midnight, fontSize: 21, fontWeight: '900', letterSpacing: -0.5 },
-  subtitle: { color: colors.muted, fontSize: 11 },
-  feed: { flexGrow: 1, gap: 16, paddingTop: 8, paddingBottom: 20 },
-  welcome: { flex: 1, justifyContent: 'center', paddingVertical: 22, gap: 12 },
-  spark: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.limeSoft },
+  eyebrow: { color: colors.green, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  title: { color: colors.midnight, fontSize: 19, fontWeight: '900', letterSpacing: -0.5 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 },
+  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.success },
+  subtitle: { color: colors.muted, fontSize: 10, fontWeight: '600' },
+  feed: { flexGrow: 1, gap: 16, paddingTop: 8, paddingBottom: 18 },
+  welcome: { flex: 1, justifyContent: 'center', paddingVertical: 18, gap: 12 },
+  spark: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e5e3ff', borderRadius: 15, backgroundColor: colors.white, shadowColor: colors.green, shadowOpacity: 0.1, shadowRadius: 12, elevation: 2 },
   sparkText: { color: colors.blue, fontSize: 22, fontWeight: '800' },
-  welcomeTitle: { color: colors.midnight, fontSize: 23, lineHeight: 29, fontWeight: '900', letterSpacing: -0.5 },
-  welcomeCopy: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  suggestions: { gap: 8, marginTop: 6 },
-  suggestion: { minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 15, backgroundColor: colors.paper },
+  welcomeTitle: { color: colors.midnight, fontSize: 24, lineHeight: 30, fontWeight: '900', letterSpacing: -0.65 },
+  welcomeCopy: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  suggestions: { gap: 9, marginTop: 7 },
+  suggestion: { minHeight: 50, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.white, shadowColor: colors.midnight, shadowOpacity: 0.025, shadowRadius: 8, elevation: 1 },
   suggestionText: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '700' },
   exchange: { gap: 12 },
-  userBubble: { alignSelf: 'flex-end', maxWidth: '90%', paddingHorizontal: 15, paddingVertical: 12, borderRadius: 18, borderBottomRightRadius: 5, backgroundColor: colors.blueSoft },
+  userBubble: { alignSelf: 'flex-end', maxWidth: '90%', paddingHorizontal: 15, paddingVertical: 12, borderWidth: 1, borderColor: '#dfddff', borderRadius: 19, borderBottomRightRadius: 6, backgroundColor: colors.limeSoft },
   messageLabel: { marginBottom: 5, color: colors.blue, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
+  userMessageLabel: { marginBottom: 5, color: colors.green, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
   userText: { color: colors.ink, fontSize: 14, lineHeight: 20 },
   assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  assistantMark: { width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: colors.midnight },
+  assistantMark: { width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 9, backgroundColor: colors.midnight },
   assistantMarkText: { color: colors.lime, fontSize: 13, fontWeight: '900' },
-  assistantBubble: { flex: 1, padding: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 17, borderTopLeftRadius: 6, backgroundColor: colors.paper },
+  assistantBubble: { flex: 1, padding: 14, borderWidth: 1, borderColor: colors.line, borderRadius: 17, borderTopLeftRadius: 6, backgroundColor: colors.white, shadowColor: colors.midnight, shadowOpacity: 0.025, shadowRadius: 10, elevation: 1 },
+  assistantMessageLabel: { marginBottom: 5, color: colors.green, fontSize: 9, fontWeight: '900', letterSpacing: 0.8 },
   assistantText: { color: colors.ink, fontSize: 14, lineHeight: 21 },
   loading: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 24 },
   loadingText: { color: colors.muted, fontSize: 12 },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 },
-  composerWrap: { paddingTop: 10, paddingBottom: 6, borderTopWidth: 1, borderTopColor: colors.line },
+  composerWrap: { paddingTop: 9, paddingBottom: 5, borderTopWidth: 1, borderTopColor: colors.line },
   disclaimer: { paddingBottom: 8 },
-  disclaimerText: { color: colors.muted, fontSize: 10, lineHeight: 15 },
-  composer: { minHeight: 52, paddingLeft: 13, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 18, backgroundColor: colors.paper },
+  disclaimerText: { color: colors.muted, fontSize: 10, lineHeight: 15, textAlign: 'center' },
+  composer: { minHeight: 54, paddingLeft: 14, paddingRight: 6, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.white, shadowColor: colors.midnight, shadowOpacity: 0.055, shadowRadius: 13, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   input: { flex: 1, maxHeight: 116, paddingVertical: 10, color: colors.ink, fontSize: 14, lineHeight: 20 },
-  sendButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.blue },
+  sendButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.green, shadowColor: colors.green, shadowOpacity: 0.2, shadowRadius: 8, elevation: 2 },
   sendDisabled: { opacity: 0.45 },
   pressed: { opacity: 0.75 },
   characterCount: { paddingTop: 5, paddingRight: 4, color: colors.muted, fontSize: 9, textAlign: 'right' },
