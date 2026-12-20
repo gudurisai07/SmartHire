@@ -44,9 +44,7 @@ export default function LoginScreen() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
         <View style={styles.brandMark}><Text style={styles.brandLetter}>S</Text></View>
-        <Text style={styles.eyebrow}>SMART HIRING, SIMPLIFIED</Text>
-        <Text style={styles.heading}>Welcome back.</Text>
-        <Text style={styles.description}>Sign in to continue to your SmartHire workspace.</Text>
+        <Text style={styles.heading}>Sign in</Text>
         <Card>
           {error ? <Notice message={error} /> : null}
           {wakeError ? <Notice message={`SmartHire server is not ready yet: ${wakeError}`} tone="warning" /> : null}
@@ -80,7 +78,6 @@ export default function LoginScreen() {
             </Link>
           </View>
         </Card>
-        <Text style={styles.coldStart}>First connection can take a little longer while the server wakes up.</Text>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -90,12 +87,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', gap: 13 },
   brandMark: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.midnight },
   brandLetter: { color: colors.lime, fontSize: 28, fontWeight: '900' },
-  eyebrow: { marginTop: 14, color: colors.green, fontSize: 11, fontWeight: '900', letterSpacing: 1.7 },
-  heading: { color: colors.midnight, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
-  description: { marginBottom: 8, color: colors.muted, fontSize: 15, lineHeight: 22 },
+  heading: { marginBottom: 8, color: colors.midnight, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', paddingTop: 2 },
   switchText: { color: colors.muted, fontSize: 13 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   linkText: { color: colors.green, fontSize: 13, fontWeight: '800' },
-  coldStart: { marginTop: 4, color: colors.muted, fontSize: 12, textAlign: 'center' },
 });

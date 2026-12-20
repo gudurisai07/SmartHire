@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Field, Notice, Screen } from '@/components/ui';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { colors } from '@/constants/theme';
@@ -56,9 +56,12 @@ export default function RegisterScreen() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
         <View style={styles.heading}>
-          <View style={styles.brandMark}><Text style={styles.brandLetter}>S</Text></View>
-          <Text style={styles.title}>Create your account</Text>
-          <Text style={styles.subtitle}>Choose your workspace and get started.</Text>
+          <Image
+            accessibilityLabel="SmartHire logo"
+            source={require('../../assets/images/icon.png')}
+            style={styles.brandMark}
+          />
+          <Text style={styles.title}>Create account</Text>
         </View>
         <Card>
           {error ? <Notice message={error} /> : null}
@@ -76,7 +79,6 @@ export default function RegisterScreen() {
                   <BootstrapIcon name={item === 'CANDIDATE' ? 'person' : 'briefcase'} size={17} color={role === item ? colors.green : colors.muted} />
                   <Text style={styles.roleTitle}>{item === 'CANDIDATE' ? 'Candidate' : 'Recruiter'}</Text>
                 </View>
-                <Text style={styles.roleDescription}>{item === 'CANDIDATE' ? 'Find opportunities' : 'Hire great people'}</Text>
               </Pressable>
             ))}
           </View>
@@ -117,16 +119,14 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', gap: 15, paddingVertical: 20 },
   heading: { gap: 5 },
-  brandMark: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderRadius: 15, backgroundColor: colors.midnight },
-  brandLetter: { color: colors.lime, fontSize: 24, fontWeight: '900' },
+  brandMark: { width: 46, height: 46, marginBottom: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 15 },
   title: { color: colors.midnight, fontSize: 29, fontWeight: '900', letterSpacing: -0.5 },
   subtitle: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   roleRow: { flexDirection: 'row', gap: 9 },
   roleCard: { flex: 1, gap: 7, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 13, backgroundColor: colors.white },
-  roleSelected: { borderColor: '#9ab64d', backgroundColor: colors.limeSoft },
+  roleSelected: { borderColor: colors.green, backgroundColor: colors.limeSoft },
   roleTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   roleTitle: { color: colors.midnight, fontSize: 14, fontWeight: '800' },
-  roleDescription: { color: colors.muted, fontSize: 11 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', paddingTop: 2 },
   switchText: { color: colors.muted, fontSize: 13 },
   link: { color: colors.green, fontSize: 13, fontWeight: '800' },

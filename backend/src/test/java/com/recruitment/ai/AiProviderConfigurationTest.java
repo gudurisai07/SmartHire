@@ -32,6 +32,16 @@ class AiProviderConfigurationTest {
         });
     }
 
+    @Test
+    void keepsGeminiAvailableForChatWhenOtherAiFeaturesUseOllama() {
+        contextRunner.withPropertyValues("app.ai.provider=ollama", "app.ai.fallback-provider=")
+                .run(context -> {
+                    assertEquals(1, context.getBeansOfType(GeminiService.class).size());
+                    assertEquals(1, context.getBeansOfType(OllamaService.class).size());
+                    assertSame(context.getBean(AiServiceRouter.class), context.getBean(AiService.class));
+                });
+    }
+
     @Configuration(proxyBeanMethods = false)
     @Import({AiServiceRouter.class, GeminiService.class, OllamaService.class})
     static class ProviderConfiguration {

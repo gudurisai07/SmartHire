@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -109,6 +110,44 @@ public class OllamaService implements AiService {
                 "improvementSuggestions, sampleImprovedAnswer, relevance, technicalAccuracy, completeness, clarity. " +
                 "Keep feedback concise and sampleImprovedAnswer under two sentences. Question:"+question+"\nAnswer:"+answer+"\nSkills:"+skills+"\nRole:"+jobRole;
         return generateJson(interviewModel, prompt, 640);
+    }
+
+    @Override
+    public String chat(String systemPrompt, List<ChatTurn> history, String message) {
+        List<Map<String, String>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content", systemPrompt));
+        for (ChatTurn turn : history) {
+            messages.add(Map.of("role", turn.role(), "content", turn.content()));
+        }
+        messages.add(Map.of("role", "user", "content", message));
+        Map<String, Object> body = Map.of(
+                "model", model,
+                "messages", messages,
+                "stream", false,
+                "options", Map.of("num_predict", 700, "temperature", 0.6));
+        String response;
+        try {
+            var request = client.post().uri(baseUrl + "/api/chat").body(body);
+            if (!apiKey.isBlank()) request.header("Authorization", "Bearer " + apiKey);
+            response = request.retrieve().body(String.class);
+        } catch (RestClientResponseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Ollama chat request failed (HTTP " + e.getStatusCode().value() + ")", e);
+        } catch (ResourceAccessException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Ollama is not reachable at " + baseUrl, e);
+        }
+        try {
+            String answer = mapper.readTree(response).path("message").path("content").asText("").trim();
+            if (answer.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Ollama returned an empty chat response");
+            }
+            return answer;
+        } catch (JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Ollama returned an invalid chat response", e);
+        }
     }
 
     private JsonNode generateJson(String prompt) {
