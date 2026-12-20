@@ -23,6 +23,22 @@ export type ApplicationStatus =
 
 export type ApplicationMethod = 'MANUAL' | 'WITH_RESUME';
 
+export type EducationLevel =
+  | 'TENTH'
+  | 'INTERMEDIATE'
+  | 'DIPLOMA'
+  | 'UNDERGRADUATE'
+  | 'POSTGRADUATE'
+  | 'DOCTORATE'
+  | 'OTHER';
+
+export type CandidateEducation = {
+  level: EducationLevel;
+  qualification: string | null;
+  institution: string | null;
+  graduationYear: number | null;
+};
+
 export type Application = {
   id: number;
   jobId: number;
@@ -57,6 +73,7 @@ export type CandidateProfile = {
   skills: string | null;
   experience: string | null;
   professionalSummary: string | null;
+  educationHistory: CandidateEducation[];
   resumePath: string | null;
   photoPath: string | null;
   resumeFileName: string | null;

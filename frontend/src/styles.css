@@ -2684,3 +2684,97 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .chat-composer-foot { font-size: .59rem; }
   .chat-disclaimer { font-size: .6rem; }
 }
+
+.candidate-main .candidate-dashboard-stat {
+  display: grid;
+  min-width: 0;
+  min-height: 118px;
+  align-content: space-between;
+  gap: 7px;
+  padding: 17px 19px;
+  border: 1px solid var(--smh-line);
+  border-radius: 17px;
+  background: linear-gradient(145deg, #fff, #f8f8ff);
+  color: var(--smh-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.candidate-main .candidate-dashboard-stat:hover {
+  transform: translateY(-2px);
+  border-color: #c9c7ff;
+  box-shadow: 0 12px 25px rgba(48, 48, 115, .09);
+}
+.candidate-main .candidate-dashboard-stat:focus-visible,
+.profile-next-steps button:focus-visible {
+  outline: 3px solid rgba(89, 84, 222, .28);
+  outline-offset: 3px;
+}
+.candidate-main .candidate-dashboard-stat span { color: var(--smh-muted); font-size: .82rem; }
+.candidate-main .candidate-dashboard-stat strong { color: var(--smh-midnight); font-size: 1.65rem; }
+.candidate-main .candidate-dashboard-stat small { color: #625bd4; font-size: .72rem; font-weight: 750; }
+.profile-next-steps button {
+  padding: 5px 9px;
+  border: 1px solid var(--smh-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--smh-muted);
+  font: inherit;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.profile-next-steps button:hover { border-color: #c9c7ff; color: var(--smh-midnight); }
+.education-history-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--smh-line);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff, #f9f9ff);
+}
+.education-history-panel h3 { margin: 0; color: var(--smh-midnight); font-size: 1rem; }
+.education-history-panel > div:first-child p { margin: 5px 0 0; color: var(--smh-muted); font-size: .82rem; line-height: 1.45; }
+.education-history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.education-history-item { display: grid; min-width: 0; align-content: start; gap: 9px; padding: 13px; border: 1px solid var(--smh-line); border-radius: 13px; background: #fff; }
+.education-history-item h4 { margin: 0; color: var(--smh-midnight); font-size: .84rem; }
+.education-history-item label { display: grid; gap: 5px; color: var(--smh-muted); font-size: .72rem; font-weight: 700; }
+.education-history-item input,
+.education-history-item select { width: 100%; min-width: 0; min-height: 38px; margin: 0; font-size: .8rem; }
+.profile-ai-field { display: grid; gap: 7px; }
+.profile-ai-field > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.profile-ai-field label { color: var(--smh-ink); font-size: .82rem; font-weight: 750; }
+.profile-ai-field .text-button { margin: 0; padding: 2px 0; font-size: .75rem; }
+.profile-ai-field textarea { width: 100%; min-height: 82px; margin: 0; }
+.resume-analysis-cards { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.resume-analysis-cards article p + p { margin-top: 8px; }
+.resume-analysis-cards article strong { color: var(--smh-midnight); }
+.chat-desk-header {
+  border-bottom: 1px solid rgba(221, 222, 243, .75);
+  background: linear-gradient(110deg, rgba(247, 247, 255, .92), rgba(255,255,255,.82));
+}
+.chat-assistant-mark {
+  color: #fff;
+  background: linear-gradient(145deg, #7974f4, #4743b9);
+  box-shadow: 0 8px 22px rgba(81, 76, 195, .23);
+}
+.chat-engine-pill {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 1px solid #e6e5fa;
+  border-radius: 999px;
+  background: #fff;
+  color: #5652b8;
+  font-size: .72rem;
+  font-weight: 750;
+}
+.chat-engine-pill > span:first-child { width: 7px; height: 7px; border-radius: 50%; background: #48b58c; box-shadow: 0 0 0 4px rgba(72,181,140,.12); }
+.chat-message { box-shadow: 0 7px 20px rgba(26, 31, 65, .035); }
+.chat-suggestions button:focus-visible,
+.chat-send-button:focus-visible { outline: 3px solid rgba(89,84,222,.3); outline-offset: 3px; }
+@media (max-width: 620px) {
+  .education-history-grid { grid-template-columns: 1fr; }
+}

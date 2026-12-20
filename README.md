@@ -50,6 +50,7 @@ An Expo Workflow at `mobile/.eas/workflows/android-preview-build.yml` also start
 ### 👨‍🎓 Candidate Module
 - Candidate registration and login
 - Profile management and resume upload
+- Resume analysis fills missing profile fields from explicit resume facts, including phone, education history, experience, years of experience, summary, and skills; existing profile details are preserved for review and editing on web and mobile
 - Browse and apply for jobs
 - AI-based resume analysis and improvement
 - AI-powered job matching

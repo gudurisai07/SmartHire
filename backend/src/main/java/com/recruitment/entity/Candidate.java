@@ -1,6 +1,8 @@
 package com.recruitment.entity;
 
 import jakarta.persistence.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity @Table(name="candidates")
 public class Candidate {
@@ -12,6 +14,11 @@ public class Candidate {
     @Column(columnDefinition="TEXT") private String skills;
     @Column(columnDefinition="TEXT") private String experience;
     @Column(columnDefinition="TEXT") private String professionalSummary;
+    @ElementCollection(fetch=FetchType.EAGER)
+    @CollectionTable(name="candidate_education", joinColumns=@JoinColumn(name="candidate_id"),
+            uniqueConstraints=@UniqueConstraint(columnNames={"candidate_id", "education_level"}))
+    @OrderColumn(name="display_order")
+    private List<CandidateEducation> educationHistory = new ArrayList<>();
     private String resumePath;
     private String resumeFileName;
     private String photoPath;
@@ -27,6 +34,11 @@ public class Candidate {
     public String getSkills(){return skills;} public void setSkills(String skills){this.skills=skills;}
     public String getExperience(){return experience;} public void setExperience(String experience){this.experience=experience;}
     public String getProfessionalSummary(){return professionalSummary;} public void setProfessionalSummary(String value){this.professionalSummary=value;}
+    public List<CandidateEducation> getEducationHistory(){return educationHistory;}
+    public void setEducationHistory(List<CandidateEducation> value){
+        educationHistory.clear();
+        if(value!=null) educationHistory.addAll(value);
+    }
     public String getResumePath(){return resumePath;} public void setResumePath(String resumePath){this.resumePath=resumePath;}
     public String getResumeFileName(){return resumeFileName;} public void setResumeFileName(String resumeFileName){this.resumeFileName=resumeFileName;}
     public String getPhotoPath(){return photoPath;} public void setPhotoPath(String photoPath){this.photoPath=photoPath;}

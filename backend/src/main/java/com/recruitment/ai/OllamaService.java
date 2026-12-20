@@ -42,16 +42,21 @@ public class OllamaService implements AiService {
 
     public JsonNode analyzeResume(String resumeText) {
         String prompt = "Analyze the resume using only facts explicitly present. Never invent employers, job titles, dates, degrees, achievements, or skills. " +
-                "Return one JSON object with keys professionalSummary (string), technicalSkills (object of category to string arrays), education (array), " +
-                "workExperience (array), projects (array), strengths (array), weaknesses (array), missingSkills (array), resumeQualityScore (integer 0-100), " +
+                "Return one JSON object with keys phone (string), location (string), professionalSummary (string), technicalSkills (object of category to string arrays), " +
+                "education (string array), educationHistory (array of objects with level, qualification, institution, graduationYear), " +
+                "workExperience (string array), experienceYears (number string or empty string), projects (array), strengths (array), " +
+                "weaknesses (array), missingSkills (array), resumeQualityScore (integer 0-100), " +
                 "formattingSuggestions (array), recommendedImprovements (array). Keep each array to at most 2 concise items. " +
-                "Use empty strings, objects, or arrays when not supported by the resume. Resume:\n"+limitText(resumeText,12_000);
+                "Use education level values TENTH, INTERMEDIATE, DIPLOMA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER. " +
+                "Use a four-digit graduation year or empty string. Use empty strings, objects, or arrays when not supported by the resume. Resume:\n"+
+                limitText(resumeText,12_000);
         try {
             return generateJson(model, prompt, 800);
         } catch (ResponseStatusException exception) {
             if (!"Local model did not return valid JSON".equals(exception.getReason())) throw exception;
             String retryPrompt = "Return only a valid JSON object, no markdown. Use only explicit resume evidence; never invent facts. " +
-                    "Required keys: professionalSummary (string), technicalSkills (string array), education (string array), " +
+                    "Required keys: phone (string), location (string), professionalSummary (string), technicalSkills (string array), education (string array), " +
+                    "educationHistory (array of objects with level, qualification, institution, graduationYear), experienceYears (number string or empty string), " +
                     "workExperience (string array), projects (string array), strengths (string array), weaknesses (string array), " +
                     "missingSkills (string array), resumeQualityScore (integer 0-100), formattingSuggestions (string array), " +
                     "recommendedImprovements (string array). Keep each array to at most 2 short items. " +

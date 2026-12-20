@@ -1,7 +1,9 @@
 package com.recruitment.controller;
 
 import com.recruitment.dto.ProfileDtos.CandidateProfile;
+import com.recruitment.dto.ProfileDtos.CandidateEducationEntry;
 import com.recruitment.entity.Candidate;
+import com.recruitment.entity.CandidateEducation;
 import com.recruitment.entity.User;
 import com.recruitment.repository.CandidateRepository;
 import com.recruitment.repository.UserRepository;
@@ -21,11 +23,19 @@ import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @RestController @RequestMapping("/api/candidates")
 @PreAuthorize("hasRole('CANDIDATE') or hasRole('ADMIN')")
 public class CandidateController {
+    private static final Set<String> EDUCATION_LEVELS = Set.of(
+            "TENTH", "INTERMEDIATE", "DIPLOMA", "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE", "OTHER");
     private final UserRepository users;
     private final CandidateRepository candidates;
     private final FileStorageService fileStorage;
@@ -46,7 +56,8 @@ public class CandidateController {
         Candidate c=current(authentication);
         return new CandidateProfile(user.getName(), user.getEmail(), c.getPhone(), c.getLocation(),
                 c.getEducation(), c.getGraduationYear(), c.getSkills(), c.getExperience(), c.getExperienceYears(),
-                c.getProfessionalSummary(), c.getResumePath(), c.getPhotoPath(), c.getResumeFileName(), c.getLatitude(), c.getLongitude());
+                c.getProfessionalSummary(), c.getResumePath(), c.getPhotoPath(), c.getResumeFileName(), c.getLatitude(),
+                c.getLongitude(), profileEducationHistory(c));
     }
 
     @PutMapping("/profile")
@@ -54,13 +65,93 @@ public class CandidateController {
         User user=users.findByEmail(authentication.getName()).orElseThrow();
         Candidate c=current(authentication);
         user.setName(request.name()); users.save(user);
-        c.setPhone(request.phone()); c.setLocation(request.location()); c.setEducation(request.education());
-        c.setGraduationYear(request.graduationYear()); c.setSkills(request.skills());
+        c.setPhone(request.phone()); c.setLocation(request.location());
+        if (request.educationHistory() == null) {
+            c.setEducation(request.education());
+            c.setGraduationYear(request.graduationYear());
+        } else {
+            List<CandidateEducation> history = toEducationHistory(request.educationHistory());
+            c.setEducationHistory(history);
+            CandidateEducation highest = highestEducation(history);
+            c.setEducation(highest == null ? null : firstNonBlank(highest.getQualification(), highest.getInstitution()));
+            c.setGraduationYear(latestGraduationYear(history));
+        }
+        c.setSkills(request.skills());
         c.setExperience(request.experience()); c.setProfessionalSummary(request.professionalSummary());
         c.setExperienceYears(request.experienceYears());
         c.setLatitude(request.latitude()); c.setLongitude(request.longitude());
         c=candidates.save(c);
         return profile(authentication);
+    }
+
+    private List<CandidateEducationEntry> profileEducationHistory(Candidate candidate) {
+        if (!candidate.getEducationHistory().isEmpty()) {
+            return candidate.getEducationHistory().stream()
+                    .map(entry -> new CandidateEducationEntry(entry.getLevel(), entry.getQualification(),
+                            entry.getInstitution(), entry.getGraduationYear()))
+                    .toList();
+        }
+        if (candidate.getEducation() == null || candidate.getEducation().isBlank()) return List.of();
+        return List.of(new CandidateEducationEntry(inferEducationLevel(candidate.getEducation()),
+                candidate.getEducation(), "", candidate.getGraduationYear()));
+    }
+
+    private List<CandidateEducation> toEducationHistory(List<CandidateEducationEntry> entries) {
+        Map<String, CandidateEducation> byLevel = new LinkedHashMap<>();
+        for (CandidateEducationEntry entry : entries) {
+            if (entry == null || entry.level() == null) continue;
+            String level = entry.level().trim().toUpperCase(Locale.ROOT);
+            if (!EDUCATION_LEVELS.contains(level)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a supported education level.");
+            }
+            if (entry.graduationYear() != null
+                    && (entry.graduationYear() < 1900 || entry.graduationYear() > 2100)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid graduation year.");
+            }
+            String qualification = trimToNull(entry.qualification(), 180);
+            String institution = trimToNull(entry.institution(), 240);
+            if (qualification == null && institution == null && entry.graduationYear() == null) continue;
+            byLevel.put(level, new CandidateEducation(level, qualification, institution, entry.graduationYear()));
+        }
+        return new ArrayList<>(byLevel.values());
+    }
+
+    private CandidateEducation highestEducation(List<CandidateEducation> history) {
+        List<String> order = List.of("OTHER", "TENTH", "INTERMEDIATE", "DIPLOMA",
+                "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE");
+        return history.stream()
+                .max(java.util.Comparator.comparingInt(entry -> order.indexOf(entry.getLevel())))
+                .orElse(null);
+    }
+
+    private Integer latestGraduationYear(List<CandidateEducation> history) {
+        return history.stream().map(CandidateEducation::getGraduationYear)
+                .filter(java.util.Objects::nonNull).max(Integer::compareTo).orElse(null);
+    }
+
+    private String inferEducationLevel(String education) {
+        String value = education.toLowerCase(Locale.ROOT);
+        if (value.contains("10th") || value.contains("secondary") || value.contains("ssc")) return "TENTH";
+        if (value.contains("intermediate") || value.contains("12th") || value.contains("higher secondary")
+                || value.contains("hsc") || value.contains("puc")) return "INTERMEDIATE";
+        if (value.contains("diploma") || value.contains("iti")) return "DIPLOMA";
+        if (value.contains("phd") || value.contains("doctor")) return "DOCTORATE";
+        if (value.contains("postgraduate") || value.contains("master") || value.contains("mca") || value.contains("mba")
+                || value.contains("m.tech") || value.contains("m.e.")) return "POSTGRADUATE";
+        if (value.contains("bachelor") || value.contains("undergraduate") || value.contains("degree") || value.contains("b.tech")
+                || value.contains("b.e.") || value.contains("bca") || value.contains("bba")
+                || value.contains("b.sc") || value.contains("b.com") || value.contains("b.a.")) return "UNDERGRADUATE";
+        return "OTHER";
+    }
+
+    private String firstNonBlank(String first, String second) {
+        return first != null && !first.isBlank() ? first : second;
+    }
+
+    private String trimToNull(String value, int maxLength) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.trim();
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
     }
 
     @GetMapping("/location")

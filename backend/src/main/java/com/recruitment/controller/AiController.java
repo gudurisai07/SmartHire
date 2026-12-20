@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -57,7 +58,12 @@ public class AiController {
             detectedSkills=result.path("skills");
         }
         String mergedSkills=mergeSkills(c.getSkills(), detectedSkills);
+        boolean profileChanged = updateProfileFromAnalysis(c, result);
         if (!mergedSkills.equals(c.getSkills() == null ? "" : c.getSkills())) {
+            c.setSkills(mergedSkills);
+            profileChanged = true;
+        }
+        if (profileChanged) {
             c.setSkills(mergedSkills);
             candidates.save(c);
         }
@@ -76,6 +82,181 @@ public class AiController {
         ObjectNode response=((ObjectNode) result).deepCopy();
         response.put("profileSkills", mergedSkills);
         return response;
+    }
+
+    private boolean updateProfileFromAnalysis(Candidate candidate, JsonNode result) {
+        boolean changed = false;
+        String phone = trimToNull(text(result.path("phone")), 80);
+        if (isBlank(candidate.getPhone()) && !isBlank(phone)) {
+            candidate.setPhone(phone);
+            changed = true;
+        }
+
+        String location = trimToNull(text(result.path("location")), 255);
+        if (isBlank(candidate.getLocation()) && !isBlank(location)) {
+            candidate.setLocation(location);
+            changed = true;
+        }
+
+        String summary = text(result.path("professionalSummary"));
+        if (isBlank(candidate.getProfessionalSummary()) && !isBlank(summary)) {
+            candidate.setProfessionalSummary(summary.trim());
+            changed = true;
+        }
+
+        String experience = joinTextArray(result.path("workExperience"));
+        if (isBlank(candidate.getExperience()) && !isBlank(experience)) {
+            candidate.setExperience(experience);
+            changed = true;
+        }
+
+        Integer experienceYears = parseExperienceYears(result.path("experienceYears"));
+        if (candidate.getExperienceYears() == null && experienceYears != null) {
+            candidate.setExperienceYears(experienceYears);
+            changed = true;
+        }
+
+        List<CandidateEducation> mergedEducation = mergeEducationHistory(
+                existingEducationHistory(candidate), result.path("educationHistory"));
+        if (!sameEducationHistory(candidate.getEducationHistory(), mergedEducation)) {
+            candidate.setEducationHistory(mergedEducation);
+            changed = true;
+        }
+        CandidateEducation highest = highestEducation(mergedEducation);
+        if (isBlank(candidate.getEducation()) && highest != null) {
+            String qualification = firstNonBlank(highest.getQualification(), highest.getInstitution());
+            if (!isBlank(qualification)) {
+                candidate.setEducation(qualification);
+                changed = true;
+            }
+        }
+        Integer latestGraduationYear = latestGraduationYear(mergedEducation);
+        if (candidate.getGraduationYear() == null && latestGraduationYear != null) {
+            candidate.setGraduationYear(latestGraduationYear);
+            changed = true;
+        }
+        return changed;
+    }
+
+    private List<CandidateEducation> mergeEducationHistory(List<CandidateEducation> existing, JsonNode analyzed) {
+        Map<String, CandidateEducation> byLevel = new LinkedHashMap<>();
+        for (CandidateEducation entry : existing) {
+            byLevel.put(entry.getLevel(), new CandidateEducation(entry.getLevel(), entry.getQualification(),
+                    entry.getInstitution(), entry.getGraduationYear()));
+        }
+        if (analyzed != null && analyzed.isArray()) {
+            for (JsonNode entry : analyzed) {
+                String level = educationLevel(text(entry.path("level")));
+                String qualification = trimToNull(text(entry.path("qualification")), 180);
+                String institution = trimToNull(text(entry.path("institution")), 240);
+                Integer year = parseGraduationYear(text(entry.path("graduationYear")));
+                if (qualification == null && institution == null && year == null) continue;
+
+                CandidateEducation current = byLevel.get(level);
+                if (current == null) {
+                    byLevel.put(level, new CandidateEducation(level, qualification, institution, year));
+                    continue;
+                }
+                if (isBlank(current.getQualification())) current.setQualification(qualification);
+                if (isBlank(current.getInstitution())) current.setInstitution(institution);
+                if (current.getGraduationYear() == null) current.setGraduationYear(year);
+            }
+        }
+        return new ArrayList<>(byLevel.values());
+    }
+
+    private List<CandidateEducation> existingEducationHistory(Candidate candidate) {
+        if (!candidate.getEducationHistory().isEmpty()
+                || isBlank(candidate.getEducation())) return candidate.getEducationHistory();
+        return List.of(new CandidateEducation(educationLevel(candidate.getEducation()), candidate.getEducation(),
+                null, candidate.getGraduationYear()));
+    }
+
+    private boolean sameEducationHistory(List<CandidateEducation> first, List<CandidateEducation> second) {
+        if (first.size() != second.size()) return false;
+        for (int index = 0; index < first.size(); index++) {
+            CandidateEducation left = first.get(index);
+            CandidateEducation right = second.get(index);
+            if (!java.util.Objects.equals(left.getLevel(), right.getLevel())
+                    || !java.util.Objects.equals(left.getQualification(), right.getQualification())
+                    || !java.util.Objects.equals(left.getInstitution(), right.getInstitution())
+                    || !java.util.Objects.equals(left.getGraduationYear(), right.getGraduationYear())) return false;
+        }
+        return true;
+    }
+
+    private CandidateEducation highestEducation(List<CandidateEducation> history) {
+        List<String> order = List.of("OTHER", "TENTH", "INTERMEDIATE", "DIPLOMA",
+                "UNDERGRADUATE", "POSTGRADUATE", "DOCTORATE");
+        return history.stream()
+                .max(java.util.Comparator.comparingInt(entry -> order.indexOf(entry.getLevel())))
+                .orElse(null);
+    }
+
+    private Integer latestGraduationYear(List<CandidateEducation> history) {
+        return history.stream().map(CandidateEducation::getGraduationYear)
+                .filter(java.util.Objects::nonNull).max(Integer::compareTo).orElse(null);
+    }
+
+    private String educationLevel(String value) {
+        String level = value.toLowerCase(Locale.ROOT);
+        if (level.contains("10th") || level.contains("secondary") || level.contains("ssc")
+                || level.contains("matric")) return "TENTH";
+        if (level.contains("intermediate") || level.contains("12th") || level.contains("higher secondary")
+                || level.contains("hsc") || level.contains("puc")) return "INTERMEDIATE";
+        if (level.contains("diploma") || level.contains("iti")) return "DIPLOMA";
+        if (level.contains("phd") || level.contains("doctor")) return "DOCTORATE";
+        if (level.contains("postgraduate") || level.contains("master") || level.contains("mca") || level.contains("mba")
+                || level.contains("m.tech") || level.contains("m.e.")) return "POSTGRADUATE";
+        if (level.contains("bachelor") || level.contains("undergraduate") || level.contains("degree")
+                || level.contains("b.tech") || level.contains("b.e.") || level.contains("bca")
+                || level.contains("bba") || level.contains("b.sc") || level.contains("b.com")
+                || level.contains("b.a.")) return "UNDERGRADUATE";
+        return "OTHER";
+    }
+
+    private Integer parseGraduationYear(String value) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?:19|20)\\d{2}").matcher(value);
+        if (!matcher.find()) return null;
+        int year = Integer.parseInt(matcher.group());
+        return year <= java.time.Year.now().getValue() + 10 ? year : null;
+    }
+
+    private Integer parseExperienceYears(JsonNode node) {
+        String value = text(node).trim();
+        if (value.isEmpty()) return null;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d{1,2}").matcher(value);
+        if (!matcher.find()) return null;
+        int years = Integer.parseInt(matcher.group());
+        return Math.min(years, 10);
+    }
+
+    private String joinTextArray(JsonNode node) {
+        if (node == null || !node.isArray()) return "";
+        List<String> entries = new ArrayList<>();
+        node.forEach(value -> {
+            String text = text(value);
+            if (!text.isBlank()) entries.add(text.trim());
+        });
+        return String.join("\n", entries);
+    }
+
+    private String text(JsonNode node) {
+        return node == null || node.isNull() || node.isMissingNode() ? "" : node.asText("");
+    }
+
+    private String firstNonBlank(String first, String second) {
+        return !isBlank(first) ? first : second;
+    }
+
+    private String trimToNull(String value, int maxLength) {
+        if (isBlank(value)) return null;
+        String trimmed = value.trim();
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private String mergeSkills(String existingSkills, JsonNode analyzedSkills) {

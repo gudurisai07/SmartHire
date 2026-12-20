@@ -77,6 +77,25 @@ class GeminiServiceTest {
     }
 
     @Test
+    void resumeAnalysisSchemaIncludesProfileDetailsAndStructuredEducation() throws Exception {
+        RestClient.Builder builder=RestClient.builder();
+        MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(INTERACTIONS_ENDPOINT))
+                .andExpect(jsonPath("$.response_format.schema.properties.phone.type").value("string"))
+                .andExpect(jsonPath("$.response_format.schema.properties.location.type").value("string"))
+                .andExpect(jsonPath("$.response_format.schema.properties.experienceYears.type").value("string"))
+                .andExpect(jsonPath("$.response_format.schema.properties.educationHistory.type").value("array"))
+                .andExpect(jsonPath("$.response_format.schema.properties.educationHistory.items.properties.level.type")
+                        .value("string"))
+                .andRespond(withSuccess(mapper.writeValueAsString(Map.of("output_text", "{}")),
+                        MediaType.APPLICATION_JSON));
+        GeminiService service=new GeminiService("test-key", "test-model", "", mapper, builder.build());
+
+        assertTrue(service.analyzeResume("resume").isObject());
+        server.verify();
+    }
+
+    @Test
     void retriesConfiguredFallbackModelAfterPrimaryQuotaErrors() throws Exception {
         RestClient.Builder builder=RestClient.builder();
         MockRestServiceServer server=MockRestServiceServer.bindTo(builder).build();

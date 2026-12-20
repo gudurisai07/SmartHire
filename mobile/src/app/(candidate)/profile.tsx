@@ -3,10 +3,10 @@ import { useFocusEffect } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
-import type { CandidateProfile } from '@/lib/models';
+import type { CandidateEducation, CandidateProfile, EducationLevel } from '@/lib/models';
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, ChoiceField, Field, LoadingState, Notice, Screen, SectionTitle } from '@/components/ui';
 import { PhoneField } from '@/components/PhoneField';
@@ -19,6 +19,12 @@ type ResumeAnalysis = {
   atsScore?: number;
   score?: number;
   technicalSkills?: string[] | Record<string, string[]>;
+  phone?: string;
+  location?: string;
+  educationHistory?: CandidateEducation[];
+  workExperience?: string[];
+  experienceYears?: number | string;
+  professionalSummary?: string;
   strengths?: string[];
   weaknesses?: string[];
   recommendedImprovements?: string[];
@@ -27,36 +33,10 @@ type ResumeAnalysis = {
 
 const emptyProfile: CandidateProfile = {
   name: '', email: '', phone: '', location: '', education: '', graduationYear: null, experienceYears: null,
-  skills: '', experience: '', professionalSummary: '', resumePath: null,
+  skills: '', experience: '', professionalSummary: '', educationHistory: [], resumePath: null,
   photoPath: null, resumeFileName: null, latitude: null, longitude: null,
 };
 
-const CUSTOM_EDUCATION = '__other__';
-const EDUCATION_OPTIONS = [
-  { label: 'High school / 10th', value: 'High school / 10th' },
-  { label: 'Intermediate / 12th', value: 'Intermediate / 12th' },
-  { label: 'Diploma', value: 'Diploma' },
-  { label: 'ITI', value: 'ITI' },
-  { label: "Bachelor's degree", value: "Bachelor's degree" },
-  { label: 'B.A.', value: 'B.A.' },
-  { label: 'B.Sc.', value: 'B.Sc.' },
-  { label: 'B.Com', value: 'B.Com' },
-  { label: 'BBA', value: 'BBA' },
-  { label: 'BCA', value: 'BCA' },
-  { label: 'B.E.', value: 'B.E.' },
-  { label: 'B.Tech', value: 'B.Tech' },
-  { label: "Master's degree", value: "Master's degree" },
-  { label: 'M.A.', value: 'M.A.' },
-  { label: 'M.Sc.', value: 'M.Sc.' },
-  { label: 'M.Com', value: 'M.Com' },
-  { label: 'MBA', value: 'MBA' },
-  { label: 'MCA', value: 'MCA' },
-  { label: 'M.E.', value: 'M.E.' },
-  { label: 'M.Tech', value: 'M.Tech' },
-  { label: 'PhD / Doctorate', value: 'PhD / Doctorate' },
-  { label: 'Other (enter manually)', value: CUSTOM_EDUCATION },
-];
-const EDUCATION_VALUES = new Set(EDUCATION_OPTIONS.map((option) => option.value));
 const GRADUATION_YEAR_OPTIONS = [
   { label: 'Not specified', value: '' },
   ...Array.from({ length: 81 }, (_, index) => {
@@ -71,6 +51,15 @@ const EXPERIENCE_YEAR_OPTIONS = [
     value: String(years),
   })),
   { label: '10+ years', value: '10' },
+];
+const EDUCATION_LEVELS: { level: EducationLevel; label: string }[] = [
+  { level: 'TENTH', label: '10th / SSC' },
+  { level: 'INTERMEDIATE', label: 'Intermediate / 12th' },
+  { level: 'DIPLOMA', label: 'Diploma / ITI' },
+  { level: 'UNDERGRADUATE', label: 'Degree / B.Tech' },
+  { level: 'POSTGRADUATE', label: 'MCA / MBA / Master’s' },
+  { level: 'DOCTORATE', label: 'Doctorate' },
+  { level: 'OTHER', label: 'Other qualification' },
 ];
 
 async function uploadAsset(uri: string, name: string, type: string, endpoint: string) {
@@ -99,7 +88,6 @@ export default function CandidateProfileScreen() {
   const [uploading, setUploading] = useState(false);
   const [analysis, setAnalysis] = useState<ResumeAnalysis | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
-  const [educationCustom, setEducationCustom] = useState('');
   const [locationLoading, setLocationLoading] = useState(false);
 
   const reportPhotoError = useCallback((message: string) => setError(message), []);
@@ -110,13 +98,8 @@ export default function CandidateProfileScreen() {
       const loaded = await apiJson<CandidateProfile>('/api/candidates/profile');
       setProfile({
         ...loaded,
-        education: loaded.education && !EDUCATION_VALUES.has(loaded.education)
-          ? CUSTOM_EDUCATION
-          : loaded.education,
+        educationHistory: loaded.educationHistory || [],
       });
-      setEducationCustom(
-        loaded.education && !EDUCATION_VALUES.has(loaded.education) ? loaded.education : '',
-      );
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load your profile.');
@@ -133,6 +116,23 @@ export default function CandidateProfileScreen() {
     setProfile((current) => ({ ...current, [key]: value }));
   }
 
+  function updateEducation(level: EducationLevel, field: keyof CandidateEducation, value: string | number | null) {
+    setProfile((current) => {
+      const educationHistory = current.educationHistory || [];
+      const existing = educationHistory.find((entry) => entry.level === level) || {
+        level, qualification: '', institution: '', graduationYear: null,
+      };
+      const updated = { ...existing, [field]: value };
+      const hasDetails = Boolean(updated.qualification?.trim() || updated.institution?.trim() || updated.graduationYear);
+      return {
+        ...current,
+        educationHistory: hasDetails
+          ? [...educationHistory.filter((entry) => entry.level !== level), updated]
+          : educationHistory.filter((entry) => entry.level !== level),
+      };
+    });
+  }
+
   async function saveProfile() {
     if (!profile.name.trim()) {
       setError('Enter your name before saving.');
@@ -140,12 +140,6 @@ export default function CandidateProfileScreen() {
     }
     if (profile.phone && !isValidPhoneNumber(profile.phone)) {
       setError('Enter a valid phone number using the selected country code.');
-      return;
-    }
-    const isCustomEducation = profile.education === CUSTOM_EDUCATION
-      || Boolean(profile.education && !EDUCATION_VALUES.has(profile.education));
-    if (isCustomEducation && !educationCustom.trim()) {
-      setError('Enter your education level or choose a listed option.');
       return;
     }
     setSaving(true);
@@ -157,19 +151,13 @@ export default function CandidateProfileScreen() {
         body: JSON.stringify({
           ...profile,
           name: profile.name.trim(),
-          education: isCustomEducation ? educationCustom.trim() : profile.education,
+          educationHistory: profile.educationHistory || [],
           phone: profile.phone || null,
           graduationYear: profile.graduationYear ? Number(profile.graduationYear) : null,
           experienceYears: profile.experienceYears == null ? null : Number(profile.experienceYears),
         }),
       });
-      setProfile({
-        ...saved,
-        education: saved.education && !EDUCATION_VALUES.has(saved.education)
-          ? CUSTOM_EDUCATION
-          : saved.education,
-      });
-      setEducationCustom(saved.education && !EDUCATION_VALUES.has(saved.education) ? saved.education : '');
+      setProfile({ ...saved, educationHistory: saved.educationHistory || [] });
       setNotice('Your profile has been saved.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not save your profile.');
@@ -295,7 +283,13 @@ export default function CandidateProfileScreen() {
       const result = await apiJson<ResumeAnalysis>('/api/ai/resume/analyze', { method: 'POST' });
       setAnalysis(result);
       if (typeof result.profileSkills === 'string') update('skills', result.profileSkills);
-      setNotice('Resume analysis is ready.');
+      try {
+        const refreshed = await apiJson<CandidateProfile>('/api/candidates/profile');
+        setProfile({ ...refreshed, educationHistory: refreshed.educationHistory || [] });
+        setNotice('Resume analyzed. Missing profile details were added; review them below.');
+      } catch (refreshError) {
+        setNotice(`Resume analysis is ready, but profile details could not refresh: ${refreshError instanceof Error ? refreshError.message : 'Try reopening your profile.'}`);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not analyze your resume.');
     } finally {
@@ -328,36 +322,35 @@ export default function CandidateProfileScreen() {
         />
       </Card>
       <Card>
-        <SectionTitle>Experience and education</SectionTitle>
-        <ChoiceField
-          label="Education"
-          options={EDUCATION_OPTIONS}
-          value={profile.education || ''}
-          onChange={(value) => {
-            if (value === CUSTOM_EDUCATION) {
-              if (profile.education && !EDUCATION_VALUES.has(profile.education)) setEducationCustom(profile.education);
-              update('education', CUSTOM_EDUCATION);
-            } else {
-              setEducationCustom('');
-              update('education', value);
-            }
-          }}
-        />
-        {profile.education === CUSTOM_EDUCATION
-          || Boolean(profile.education && !EDUCATION_VALUES.has(profile.education)) ? (
-          <Field
-            label="Other education"
-            onChangeText={setEducationCustom}
-            placeholder="Enter your qualification"
-            value={educationCustom}
-          />
-        ) : null}
-        <ChoiceField
-          label="Graduation year"
-          options={GRADUATION_YEAR_OPTIONS}
-          onChange={(value) => update('graduationYear', value ? Number(value) : null)}
-          value={profile.graduationYear?.toString() || ''}
-        />
+        <SectionTitle>Career details</SectionTitle>
+        <SectionTitle>Education history</SectionTitle>
+        <Text style={styles.educationHint}>Resume analysis fills missing details. You can review or correct each entry here.</Text>
+        {EDUCATION_LEVELS.map(({ level, label }) => {
+          const entry = profile.educationHistory?.find((item) => item.level === level);
+          return (
+            <View key={level} style={styles.educationGroup}>
+              <Text style={styles.educationTitle}>{label}</Text>
+              <Field
+                label="Qualification"
+                onChangeText={(value) => updateEducation(level, 'qualification', value)}
+                placeholder="Qualification or stream"
+                value={entry?.qualification || ''}
+              />
+              <Field
+                label="School / institution"
+                onChangeText={(value) => updateEducation(level, 'institution', value)}
+                placeholder="School, college, or university"
+                value={entry?.institution || ''}
+              />
+              <ChoiceField
+                label="Graduation year"
+                options={GRADUATION_YEAR_OPTIONS}
+                onChange={(value) => updateEducation(level, 'graduationYear', value ? Number(value) : null)}
+                value={entry?.graduationYear?.toString() || ''}
+              />
+            </View>
+          );
+        })}
         <ChoiceField
           label="Years of experience"
           options={EXPERIENCE_YEAR_OPTIONS}
@@ -365,8 +358,38 @@ export default function CandidateProfileScreen() {
           value={profile.experienceYears?.toString() || ''}
         />
         <Field label="Skills" multiline onChangeText={(value) => update('skills', value)} placeholder="Java, React, communication…" value={profile.skills || ''} />
-        <Field label="Experience details" multiline onChangeText={(value) => update('experience', value)} placeholder="Summarize your work experience" value={profile.experience || ''} />
-        <Field label="Professional summary" multiline onChangeText={(value) => update('professionalSummary', value)} placeholder="A short introduction about your career" value={profile.professionalSummary || ''} />
+        <View style={styles.aiField}>
+          <View style={styles.aiFieldHeader}>
+            <Text style={styles.aiFieldLabel}>Experience details</Text>
+            {analysis?.workExperience?.length ? <Button compact variant="text" title="Use resume details" onPress={() => update('experience', analysis.workExperience?.join('\n') || '')} /> : null}
+          </View>
+          <TextInput
+            accessibilityLabel="Experience details"
+            multiline
+            onChangeText={(value) => update('experience', value)}
+            placeholder="Summarize your work experience"
+            placeholderTextColor={colors.muted}
+            style={styles.aiTextInput}
+            textAlignVertical="top"
+            value={profile.experience || ''}
+          />
+        </View>
+        <View style={styles.aiField}>
+          <View style={styles.aiFieldHeader}>
+            <Text style={styles.aiFieldLabel}>Professional summary</Text>
+            {analysis?.professionalSummary ? <Button compact variant="text" title="Use AI summary" onPress={() => update('professionalSummary', analysis.professionalSummary || '')} /> : null}
+          </View>
+          <TextInput
+            accessibilityLabel="Professional summary"
+            multiline
+            onChangeText={(value) => update('professionalSummary', value)}
+            placeholder="A short introduction about your career"
+            placeholderTextColor={colors.muted}
+            style={styles.aiTextInput}
+            textAlignVertical="top"
+            value={profile.professionalSummary || ''}
+          />
+        </View>
       </Card>
       <Card>
         <SectionTitle>Profile documents</SectionTitle>
@@ -413,6 +436,13 @@ export default function CandidateProfileScreen() {
 
 const styles = StyleSheet.create({
   uploadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
+  educationHint: { marginTop: -7, color: colors.muted, fontSize: 11, lineHeight: 16 },
+  educationGroup: { gap: 8, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 15, backgroundColor: colors.background },
+  educationTitle: { color: colors.midnight, fontSize: 13, fontWeight: '800' },
+  aiField: { gap: 4 },
+  aiFieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  aiFieldLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },
+  aiTextInput: { minHeight: 100, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.white, color: colors.ink, fontSize: 15 },
   uploadText: { flex: 1, gap: 4 },
   uploadTitle: { color: colors.ink, fontSize: 13, fontWeight: '800' },
   uploadHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
@@ -452,6 +482,12 @@ function ResumeAnalysisCard({ analysis }: { analysis: ResumeAnalysis }) {
         </>
       ) : null}
       <InsightList title="Skills identified" items={skills} />
+      {analysis.phone ? <InsightList title="Phone found" items={[analysis.phone]} /> : null}
+      {analysis.location ? <InsightList title="Location found" items={[analysis.location]} /> : null}
+      {analysis.professionalSummary ? <InsightList title="Professional summary" items={[analysis.professionalSummary]} /> : null}
+      {analysis.educationHistory?.length ? <InsightList title="Education found" items={analysis.educationHistory.map((entry) => [EDUCATION_LEVELS.find((item) => item.level === entry.level)?.label || entry.level, entry.qualification, entry.institution, entry.graduationYear].filter(Boolean).join(' · '))} /> : null}
+      {analysis.workExperience?.length ? <InsightList title="Experience found" items={analysis.workExperience} /> : null}
+      {analysis.experienceYears != null && analysis.experienceYears !== '' ? <InsightList title="Years of experience" items={[`${analysis.experienceYears} years`]} /> : null}
       <InsightList title="Strengths" items={analysis.strengths || []} />
       <InsightList title="Suggestions" items={[...(analysis.weaknesses || []), ...suggestions]} />
     </View>

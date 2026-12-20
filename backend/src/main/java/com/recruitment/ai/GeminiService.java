@@ -94,7 +94,13 @@ public class GeminiService implements AiService {
     }
 
     @Override public JsonNode analyzeResume(String resumeText) {
-        return generateJson("Analyze this real resume using only explicit facts. Provide resumeQualityScore and atsScore from 0 to 100 using a fair rubric for readability, structure, measurable impact, skills relevance, and ATS parsing. Never invent resume facts. Resume:\n"+resumeText,
+        return generateJson("Analyze this real resume using only explicit facts. Extract phone, location, professionalSummary, technicalSkills, education, " +
+                "educationHistory, workExperience and total experienceYears when clearly supported. educationHistory must use level values " +
+                "TENTH, INTERMEDIATE, DIPLOMA, UNDERGRADUATE, POSTGRADUATE, DOCTORATE, or OTHER, with qualification, institution, and " +
+                "graduationYear as a four-digit year string or empty string. Return experienceYears as a number string or empty string. " +
+                "Never invent contact details, degrees, dates, employers, experience, or skills; leave unknown values empty. " +
+                "Provide resumeQualityScore and atsScore from 0 to 100 using a fair rubric for readability, structure, measurable impact, " +
+                "skills relevance, and ATS parsing. Resume:\n"+resumeText,
                 resumeAnalysisSchema());
     }
     @Override public JsonNode matchResumeWithJob(String resumeText,String jobDescription) {
@@ -155,11 +161,21 @@ public class GeminiService implements AiService {
     }
 
     private static Map<String,Object> resumeAnalysisSchema() {
+        Map<String,Object> educationEntrySchema = objectSchema(Map.of(
+                "level", stringSchema(),
+                "qualification", stringSchema(),
+                "institution", stringSchema(),
+                "graduationYear", stringSchema()),
+                "level", "qualification", "institution", "graduationYear");
         Map<String,Object> properties=Map.ofEntries(
                 Map.entry("professionalSummary", stringSchema()),
+                Map.entry("phone", stringSchema()),
+                Map.entry("location", stringSchema()),
                 Map.entry("technicalSkills", stringArraySchema()),
                 Map.entry("education", stringArraySchema()),
+                Map.entry("educationHistory", arraySchema(educationEntrySchema)),
                 Map.entry("workExperience", stringArraySchema()),
+                Map.entry("experienceYears", stringSchema()),
                 Map.entry("projects", stringArraySchema()),
                 Map.entry("strengths", stringArraySchema()),
                 Map.entry("weaknesses", stringArraySchema()),
@@ -168,8 +184,8 @@ public class GeminiService implements AiService {
                 Map.entry("atsScore", integerSchema()),
                 Map.entry("formattingSuggestions", stringArraySchema()),
                 Map.entry("recommendedImprovements", stringArraySchema()));
-        return objectSchema(properties, "professionalSummary", "technicalSkills", "education",
-                "workExperience", "projects", "strengths", "weaknesses", "missingSkills",
+        return objectSchema(properties, "professionalSummary", "phone", "location", "technicalSkills", "education",
+                "educationHistory", "workExperience", "experienceYears", "projects", "strengths", "weaknesses", "missingSkills",
                 "resumeQualityScore", "atsScore", "formattingSuggestions", "recommendedImprovements");
     }
 

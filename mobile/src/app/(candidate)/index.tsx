@@ -7,12 +7,13 @@ import { Button, Card, LoadingState, Notice, Screen, SectionTitle } from '@/comp
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { colors } from '@/constants/theme';
-import type { Application, CandidateStats } from '@/lib/models';
+import type { Application, CandidateProfile, CandidateStats } from '@/lib/models';
 
 export default function CandidateHome() {
   const { session, logout } = useAuth();
   const [stats, setStats] = useState<CandidateStats | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [profile, setProfile] = useState<CandidateProfile | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [error, setError] = useState('');
@@ -44,9 +45,10 @@ export default function CandidateHome() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    apiJson<{ photoPath: string | null }>('/api/candidates/profile')
+    apiJson<CandidateProfile>('/api/candidates/profile')
       .then((profile) => {
         if (!active) return;
+        setProfile({ ...profile, educationHistory: profile.educationHistory || [] });
         setPhotoPath(profile.photoPath);
         setPhotoError('');
       })
@@ -55,6 +57,22 @@ export default function CandidateHome() {
       });
     return () => { active = false; };
   }, []));
+
+  const profileItems = [
+    profile?.name,
+    profile?.phone,
+    profile?.location,
+    profile?.educationHistory?.length || profile?.education,
+    profile?.experienceYears,
+    profile?.skills,
+    profile?.experience,
+    profile?.professionalSummary,
+    profile?.resumePath,
+    profile?.photoPath,
+  ];
+  const profileCompletion = profile
+    ? Math.round((profileItems.filter((value) => value != null && String(value).trim() !== '').length / profileItems.length) * 100)
+    : 0;
 
   if (loading && !stats) return <LoadingState />;
 
@@ -79,15 +97,24 @@ export default function CandidateHome() {
       {error ? <Notice message={error} /> : null}
       {photoError ? <Notice message={photoError} tone="warning" /> : null}
       <View style={styles.stats}>
-        <Stat value={stats?.jobsApplied ?? 0} label="Applications" icon="briefcase" />
-        <Stat value={stats?.shortlistedApplications ?? 0} label="Shortlisted" icon="person-check" />
-        <Stat value={stats?.resumeAnalysisScore ?? 0} label="Resume score" icon="file-earmark-check" />
+        <Stat value={stats?.jobsApplied ?? 0} label="Applications" icon="briefcase" onPress={() => router.push('/(candidate)/applications')} />
+        <Stat value={stats?.shortlistedApplications ?? 0} label="Shortlisted" icon="person-check" onPress={() => router.push('/(candidate)/applications')} />
+        <Stat value={stats?.resumeAnalysisScore ?? 0} label="Resume score" icon="file-earmark-check" onPress={() => router.push('/(candidate)/profile')} />
       </View>
       <Card style={styles.hero}>
         <View style={styles.pill}><Text style={styles.pillText}>YOUR CAREER, IN MOTION</Text></View>
         <Text style={styles.heroTitle}>Make your next move count.</Text>
         <Text style={styles.heroCopy}>Find roles that fit your skills and keep every application in one place.</Text>
         <Button compact variant="secondary" title="Explore open jobs" icon="search" onPress={() => router.push('/(candidate)/jobs')} />
+      </Card>
+      <Card style={styles.profileCard}>
+        <View style={styles.profileHeading}>
+          <View><Text style={styles.profileEyebrow}>PROFILE STRENGTH</Text><Text style={styles.profileTitle}>Make your profile stand out</Text></View>
+          <Text style={styles.profilePercent}>{profileCompletion}%</Text>
+        </View>
+        <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${profileCompletion}%` }]} /></View>
+        <Text style={styles.profileHint}>Resume analysis can fill missing skills, education, experience, and summary details.</Text>
+        <Button compact title={profile?.resumePath ? 'Review profile and resume' : 'Complete your profile'} icon="person" onPress={() => router.push('/(candidate)/profile')} />
       </Card>
       <SectionTitle>Quick actions</SectionTitle>
       <View style={styles.quickActions}>
@@ -102,6 +129,18 @@ export default function CandidateHome() {
           title="Track progress"
           subtitle="View applications"
           onPress={() => router.push('/(candidate)/applications')}
+        />
+        <QuickAction
+          icon="person"
+          title="My profile"
+          subtitle="Education and resume"
+          onPress={() => router.push('/(candidate)/profile')}
+        />
+        <QuickAction
+          icon="chat-dots"
+          title="Career assistant"
+          subtitle="Ask Gemini"
+          onPress={() => router.push('/(candidate)/chat')}
         />
       </View>
       <SectionTitle>Recent applications</SectionTitle>
@@ -131,15 +170,15 @@ export default function CandidateHome() {
   );
 }
 
-function Stat({ value, label, icon }: { value: number; label: string; icon: 'briefcase' | 'person-check' | 'file-earmark-check' }) {
+function Stat({ value, label, icon, onPress }: { value: number; label: string; icon: 'briefcase' | 'person-check' | 'file-earmark-check'; onPress: () => void }) {
   return (
-    <View style={styles.stat}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.stat, pressed && styles.quickActionPressed]}>
       <View style={styles.statTop}>
         <Text style={styles.statValue}>{value}</Text>
         <View style={styles.statIcon}><BootstrapIcon name={icon} size={16} color={colors.green} /></View>
       </View>
       <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -149,7 +188,7 @@ function QuickAction({
   subtitle,
   onPress,
 }: {
-  icon: 'search' | 'file-earmark-check';
+  icon: 'search' | 'file-earmark-check' | 'person' | 'chat-dots';
   title: string;
   subtitle: string;
   onPress: () => void;
@@ -184,8 +223,16 @@ const styles = StyleSheet.create({
   pillText: { color: colors.lime, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
   heroTitle: { color: colors.white, fontSize: 25, lineHeight: 31, fontWeight: '900' },
   heroCopy: { color: '#c4cbd0', fontSize: 13, lineHeight: 20 },
-  quickActions: { flexDirection: 'row', gap: 10 },
-  quickAction: { flex: 1, minHeight: 116, padding: 13, justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.paper },
+  profileCard: { gap: 11, backgroundColor: '#fafaff' },
+  profileHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  profileEyebrow: { color: colors.green, fontSize: 9, fontWeight: '900', letterSpacing: 1 },
+  profileTitle: { marginTop: 4, color: colors.midnight, fontSize: 15, fontWeight: '800' },
+  profilePercent: { color: colors.green, fontSize: 19, fontWeight: '900' },
+  progressTrack: { height: 8, overflow: 'hidden', borderRadius: 8, backgroundColor: colors.line },
+  progressFill: { height: '100%', borderRadius: 8, backgroundColor: colors.green },
+  profileHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  quickAction: { flexBasis: '47%', flexGrow: 1, minHeight: 112, padding: 13, justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 16, backgroundColor: colors.paper },
   quickActionPressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },
   quickIcon: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: colors.limeSoft },
   quickTitle: { color: colors.midnight, fontSize: 13, fontWeight: '800' },
