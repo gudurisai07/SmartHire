@@ -70,11 +70,12 @@ public class FileStorageService {
         }
         String extension = extension(file.getOriginalFilename());
         if ("cloudinary".equals(provider)) {
+            byte[] fileBytes = file.getBytes();
             String publicId = "smarthire/" + folder + "/" + UUID.randomUUID();
             if ("raw".equals(resourceType)) {
                 publicId += extension;
             }
-            Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+            Map<?, ?> result = cloudinary.uploader().upload(fileBytes, ObjectUtils.asMap(
                     "resource_type", resourceType,
                     "type", "authenticated",
                     "public_id", publicId,
@@ -82,7 +83,11 @@ public class FileStorageService {
             String savedPublicId = result.get("public_id").toString();
             String format = result.get("format") == null ? "" : result.get("format").toString();
             log.info("Cloudinary stored {} asset {}", resourceType, savedPublicId);
-            return CLOUDINARY_PREFIX + resourceType + "|" + format + "|" + savedPublicId;
+            String reference = CLOUDINARY_PREFIX + resourceType + "|" + format + "|" + savedPublicId;
+            if ("image".equals(resourceType) && fileBytes.length <= 5 * 1024 * 1024) {
+                photoCache.put(reference, new CachedPhoto(fileBytes, Instant.now().plusMillis(PHOTO_CACHE_MILLIS)));
+            }
+            return reference;
         }
 
         Path directory = root.resolve(folder).normalize();
@@ -102,33 +107,64 @@ public class FileStorageService {
             return Files.readAllBytes(Path.of(reference));
         }
         AssetReference asset = parse(reference);
-        var urlBuilder = cloudinary.url()
-                .resourceType(asset.resourceType())
-                .type("authenticated")
-                .signed(true);
-        if (!"raw".equals(asset.resourceType()) && !asset.format().isBlank()) {
-            urlBuilder.format(asset.format());
+        IOException lastError = null;
+        for (String url : candidateDownloadUrls(asset)) {
+            try {
+                return downloadBytes(url);
+            } catch (FileNotFoundException notFound) {
+                lastError = notFound;
+            } catch (IOException exception) {
+                lastError = exception;
+                log.warn("Cloudinary read attempt failed for {} asset {}: {}",
+                        asset.resourceType(), asset.publicId(), exception.getMessage());
+            }
         }
-        try {
-            URLConnection connection = URI.create(urlBuilder.generate(asset.publicId())).toURL().openConnection();
-            connection.setConnectTimeout(10_000);
-            connection.setReadTimeout(30_000);
-            if (connection instanceof HttpURLConnection httpConnection) {
-                int status = httpConnection.getResponseCode();
-                if (status == HttpURLConnection.HTTP_NOT_FOUND) {
-                    throw new FileNotFoundException("Cloudinary asset was not found");
-                }
-                if (status < HttpURLConnection.HTTP_OK || status >= HttpURLConnection.HTTP_MULT_CHOICE) {
-                    throw new IOException("Cloudinary returned HTTP " + status);
-                }
+        if (lastError != null) {
+            throw lastError;
+        }
+        throw new IOException("Cloudinary could not read " + asset.resourceType() + " asset " + asset.publicId());
+    }
+
+    private java.util.List<String> candidateDownloadUrls(AssetReference asset) {
+        java.util.List<String> urls = new java.util.ArrayList<>();
+        String format = asset.format().isBlank() ? null : asset.format();
+        for (String deliveryType : new String[]{"authenticated", "upload"}) {
+            try {
+                urls.add(cloudinary.privateDownload(asset.publicId(), format, ObjectUtils.asMap(
+                        "resource_type", asset.resourceType(),
+                        "type", deliveryType)));
+            } catch (Exception exception) {
+                log.warn("Could not build Cloudinary privateDownload URL ({}) for {}: {}",
+                        deliveryType, asset.publicId(), exception.getMessage());
             }
-            try (var input = connection.getInputStream(); var output = new ByteArrayOutputStream()) {
-                input.transferTo(output);
-                return output.toByteArray();
+            var urlBuilder = cloudinary.url()
+                    .resourceType(asset.resourceType())
+                    .type(deliveryType)
+                    .signed(true);
+            if (!"raw".equals(asset.resourceType()) && !asset.format().isBlank()) {
+                urlBuilder.format(asset.format());
             }
-        } catch (IOException exception) {
-            log.warn("Cloudinary could not read {} asset {} ({})", asset.resourceType(), asset.publicId(), exception.getClass().getSimpleName());
-            throw exception;
+            urls.add(urlBuilder.generate(asset.publicId()));
+        }
+        return urls;
+    }
+
+    private byte[] downloadBytes(String url) throws IOException {
+        URLConnection connection = URI.create(url).toURL().openConnection();
+        connection.setConnectTimeout(10_000);
+        connection.setReadTimeout(30_000);
+        if (connection instanceof HttpURLConnection httpConnection) {
+            int status = httpConnection.getResponseCode();
+            if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                throw new FileNotFoundException("Cloudinary asset was not found");
+            }
+            if (status < HttpURLConnection.HTTP_OK || status >= HttpURLConnection.HTTP_MULT_CHOICE) {
+                throw new IOException("Cloudinary returned HTTP " + status);
+            }
+        }
+        try (var input = connection.getInputStream(); var output = new ByteArrayOutputStream()) {
+            input.transferTo(output);
+            return output.toByteArray();
         }
     }
 
