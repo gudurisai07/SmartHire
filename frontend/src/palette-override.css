@@ -644,12 +644,38 @@ html, body {
 }
 
 /* ---------- Auth Page ---------- */
-#root .auth-page { background: transparent !important; color: var(--sh-text) !important; }
-#root .auth-brand { color: var(--sh-text) !important; }
+#root .auth-page {
+  background: transparent !important;
+  color: var(--sh-text) !important;
+  gap: 26px !important;
+  padding: 40px 20px !important;
+}
+#root .auth-brand {
+  color: var(--sh-text) !important;
+  position: relative;
+  z-index: 2;
+  margin-bottom: 4px;
+}
+#root .auth-shell {
+  width: min(500px, 100%) !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  display: block !important;
+}
 #root .auth-card {
+  width: min(500px, 100%) !important;
+  padding: 38px 36px !important;
   background: var(--sh-glass) !important;
   border: 1px solid var(--sh-line-strong) !important;
   color: var(--sh-text) !important;
+  box-shadow: var(--sh-shadow) !important;
+}
+#root .auth-card::after {
+  background: linear-gradient(90deg, transparent, rgba(243, 140, 43, 0.72), rgba(231, 215, 186, 0.55), transparent) !important;
 }
 #root .auth-card h1, #root .auth-card label { color: var(--sh-text) !important; }
 #root .auth-card > p, #root .auth-switch { color: var(--sh-muted) !important; }
