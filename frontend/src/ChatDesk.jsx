@@ -260,9 +260,6 @@ export default function ChatDesk({ role, onPublishJobDraft }) {
           <h2>{assistantTitle}</h2>
         </div>
         <div className="chat-header-actions">
-          <div className={`chat-status-pill ${statusClass}`} role="status">
-            <span /> {statusLabel}
-          </div>
           {!candidate && (
             <button
               type="button"

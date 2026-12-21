@@ -7,7 +7,7 @@ import ChatDesk from './ChatDesk';
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
 import SnowGlobeCanvas from './SnowGlobeCanvas';
-import { CommandPalette, ConnectionBadge, DotMatrixKit, RadialContextDial, ThemeToggle, ToastIsland } from './SmartUI';
+import { CommandPalette, DotMatrixKit, RadialContextDial, ThemeToggle, ToastIsland } from './SmartUI';
 import { ThemeProvider } from './ThemeContext';
 
 const GRADUATION_YEAR_OPTIONS = Array.from(
@@ -159,8 +159,7 @@ function Landing() {
                 </Link>
               </div>
               <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-                <ConnectionBadge />
-                <a className="hero-text-link" style={{ marginLeft: 4 }} href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
+                <a className="hero-text-link" style={{ marginLeft: 0 }} href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
               </div>
               <div id="dot-matrix">
                 <DotMatrixKit />
@@ -399,7 +398,6 @@ function RecruiterProfilePage() {
       <header>
         <div><p>Recruiter workspace</p><h1>My profile</h1></div>
         <div className="dashboard-header-actions">
-          <ConnectionBadge />
           <div className={`avatar${photoUrl ? ' has-photo' : ''}`}>{photoUrl ? <img src={photoUrl} alt="Recruiter profile" /> : (user.name?.[0] || 'R')}</div>
         </div>
       </header>
@@ -484,15 +482,8 @@ function AuthPage({ mode }) {
     <Link className="auth-brand landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link>
     <section className="auth-shell">
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-form-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className="auth-form-heading">
           <h1>{isLogin ? 'Sign in' : 'Create account'}</h1>
-          <span
-            className={`sh-conn-pill${backendStatus === 'ready' ? ' is-online' : backendStatus === 'unavailable' ? ' is-offline' : ''}`}
-            role="status"
-          >
-            <span className="sh-conn-dot" aria-hidden="true" />
-            {backendStatus === 'connecting' ? 'Checking…' : backendStatus === 'ready' ? 'API online' : 'API offline'}
-          </span>
         </div>
         {backendStatus === 'unavailable' && (
           <p className="notice warning-notice" role="status" style={{ marginTop: 10 }}>
@@ -1495,7 +1486,6 @@ function CandidateWorkspace({ initialView = 'overview' }) {
             <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
               <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
             </button>
-            <ConnectionBadge />
             <button type="button" className={`avatar profile-avatar-button${profilePhotoUrl ? ' has-photo' : ''}`} aria-label="Open my profile" title="Open my profile" onClick={()=>setView('profile')}>{profilePhotoUrl ? <img src={profilePhotoUrl} alt={`${profile?.name || 'Candidate'} profile`} /> : (profile?.name?.[0] || user.name?.[0] || 'C')}</button>
           </div>
         </header>
@@ -2655,7 +2645,6 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
             <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
               <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
             </button>
-            <ConnectionBadge />
             <Link to="/recruiter/profile" className={`avatar profile-avatar-button recruiter-profile-avatar${recruiterPhotoUrl ? ' has-photo' : ''}`} aria-label="Open my profile" title="Open my profile">
               {recruiterPhotoUrl ? <img src={recruiterPhotoUrl} alt={`${user.name || 'Recruiter'} profile`} /> : (user.name?.[0] || 'R')}
             </Link>
