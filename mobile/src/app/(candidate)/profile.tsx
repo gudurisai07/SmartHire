@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -513,7 +513,12 @@ export default function CandidateProfileScreen() {
       <Screen
         title="Your profile"
         subtitle="Keep your details current so employers can get to know you."
-        action={<Button compact variant="text" title="Sign out" onPress={() => void logout()} />}
+        action={
+          <View style={styles.headerActions}>
+            <Button compact variant="text" title="Settings" icon="gear" onPress={() => router.push('/settings')} />
+            <Button compact variant="text" title="Sign out" onPress={() => void logout()} />
+          </View>
+        }
       >
       {error ? <Notice message={error} /> : null}
       <Card>
@@ -786,6 +791,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   toastOverlay: { position: 'absolute', top: 10, left: 16, right: 16, zIndex: 100, elevation: 10 },
   uploadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   educationHint: { color: colors.muted, fontSize: 11, lineHeight: 16 },
   educationHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   educationHeadingCopy: { flex: 1, gap: 6 },

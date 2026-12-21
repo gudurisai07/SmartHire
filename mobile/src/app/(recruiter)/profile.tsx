@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { StyleSheet, Text, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
@@ -123,7 +123,12 @@ export default function RecruiterProfileScreen() {
     <Screen
       title="Company profile"
       subtitle="Give candidates a clear picture of your team and workplace."
-      action={<Button compact variant="text" title="Sign out" onPress={() => void logout()} />}
+      action={
+        <View style={styles.headerActions}>
+          <Button compact variant="text" title="Settings" icon="gear" onPress={() => router.push('/settings')} />
+          <Button compact variant="text" title="Sign out" onPress={() => void logout()} />
+        </View>
+      }
     >
       {error ? <Notice message={error} /> : null}
       {notice ? <Notice message={notice} tone="success" /> : null}
@@ -162,6 +167,7 @@ export default function RecruiterProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   photoCard: { gap: 12 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   photoCopy: { flex: 1, gap: 4 },
