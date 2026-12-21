@@ -204,7 +204,7 @@ select optgroup {
 .primary-button:active:not(:disabled) { transform: translateY(0) scale(0.98); }
 .primary-button:disabled { opacity: 0.48; cursor: not-allowed; filter: saturate(0.6); }
 
-.secondary-button {
+#root .secondary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -213,7 +213,7 @@ select optgroup {
   padding: 0 18px;
   border-radius: 999px;
   border: 1px solid var(--sh-line-strong) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
   color: #f0f3ff !important;
   font-weight: 650;
   font-size: 0.88rem;
@@ -221,13 +221,13 @@ select optgroup {
   cursor: pointer;
   text-decoration: none;
 }
-.secondary-button:hover:not(:disabled) {
-  background: rgba(130, 122, 255, 0.18) !important;
+#root .secondary-button:hover:not(:disabled) {
+  background: rgba(130, 122, 255, 0.22) !important;
   border-color: rgba(166, 157, 255, 0.55) !important;
   color: #ffffff !important;
   transform: translateY(-1px);
 }
-.secondary-button:disabled { opacity: 0.46; cursor: not-allowed; }
+#root .secondary-button:disabled { opacity: 0.46; cursor: not-allowed; }
 
 .danger-button {
   display: inline-flex;
@@ -893,7 +893,10 @@ select optgroup {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--sh-line);
 }
-.dashboard-main > header p {
+.dashboard-main > header p,
+#root .dashboard-main > header p,
+#root .candidate-main > header p,
+#root .recruiter-main > header p {
   color: var(--sh-violet-bright) !important;
   font-size: 0.72rem;
   font-weight: 800;
@@ -901,7 +904,10 @@ select optgroup {
   text-transform: uppercase;
   margin: 0 0 4px;
 }
-.dashboard-main > header h1 {
+.dashboard-main > header h1,
+#root .dashboard-main > header h1,
+#root .candidate-main > header h1,
+#root .recruiter-main > header h1 {
   color: #f6f7ff !important;
   font-size: clamp(1.5rem, 2.5vw, 2rem);
   font-weight: 800;
@@ -946,50 +952,75 @@ select optgroup {
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- Panels, Cards, Stats (ELIMINATE ALL WHITE LEAKS) ---------- */
-.dashboard .panel,
-.dashboard .dashboard-welcome,
-.dashboard .stat-grid article,
-.dashboard .candidate-dashboard-stat,
-.dashboard .education-history-panel,
-.dashboard .profile-projects-section,
-.dashboard .education-profile-card,
-.dashboard .profile-project-card,
-.dashboard .profile-photo-card,
-.dashboard .resume-upload-zone,
-.dashboard .resume-analysis-dashboard,
-.dashboard .resume-analysis-hero,
-.dashboard .resume-analysis-cards article,
-.dashboard .candidate-job-card,
-.dashboard .application-row,
-.dashboard .managed-job-row,
-.dashboard .applicant-row,
-.dashboard .applicant-screening-result,
-.dashboard .history-card,
-.dashboard .history-report-detail,
-.dashboard .history-report-answer,
-.dashboard .job-match-result,
-.dashboard .match-skill-card,
-.dashboard .match-details-grid article,
-.dashboard .match-recommendations,
-.dashboard .match-company-list article,
-.dashboard .json-result article,
-.dashboard .result-score-card,
-.dashboard .latex-builder,
-.dashboard .latex-result,
-.dashboard .latex-editor-toolbar,
-.dashboard .report-summary > div,
-.dashboard .resume-detail-meta > div,
-.dashboard .resume-score-badge,
-.dashboard .quick-actions-panel button,
-.dashboard .dashboard-project-row,
-.dashboard .chat-job-draft-card,
-.dashboard .chat-job-draft-fields div {
+/* ---------- Panels, Cards, Stats (ELIMINATE ALL WHITE LEAKS WITH #root SPECIFICITY) ---------- */
+#root .dashboard .panel,
+#root .dashboard .dashboard-welcome,
+#root .dashboard .stat-grid article,
+#root .dashboard .candidate-dashboard-stat,
+#root .candidate-main .candidate-dashboard-stat,
+#root .dashboard .education-history-panel,
+#root .dashboard .profile-projects-section,
+#root .dashboard .education-profile-card,
+#root .dashboard .profile-project-card,
+#root .dashboard .profile-photo-card,
+#root .dashboard .resume-upload-zone,
+#root .dashboard .resume-analysis-dashboard,
+#root .dashboard .resume-analysis-hero,
+#root .dashboard .resume-analysis-cards article,
+#root .dashboard .candidate-job-card,
+#root .dashboard .application-row,
+#root .dashboard .managed-job-row,
+#root .dashboard .applicant-row,
+#root .dashboard .applicant-screening-result,
+#root .dashboard .history-card,
+#root .dashboard .history-report-detail,
+#root .dashboard .history-report-answer,
+#root .dashboard .job-match-result,
+#root .dashboard .match-skill-card,
+#root .dashboard .match-details-grid article,
+#root .dashboard .match-recommendations,
+#root .dashboard .match-company-list article,
+#root .dashboard .json-result article,
+#root .dashboard .result-score-card,
+#root .dashboard .latex-builder,
+#root .dashboard .latex-result,
+#root .dashboard .latex-editor-toolbar,
+#root .dashboard .report-summary > div,
+#root .dashboard .resume-detail-meta > div,
+#root .dashboard .resume-score-badge,
+#root .dashboard .completion-value,
+#root .dashboard .quick-actions-panel button,
+#root .dashboard .dashboard-project-row,
+#root .dashboard .chat-job-draft-card,
+#root .dashboard .chat-job-draft-fields div {
   background: var(--sh-glass) !important;
   border: 1px solid var(--sh-line) !important;
   color: var(--sh-text) !important;
   box-shadow: var(--sh-shadow-sm);
   backdrop-filter: blur(16px);
+}
+
+#root .dashboard .profile-photo-copy h3,
+#root .dashboard .profile-photo-copy p,
+#root .dashboard .education-history-heading h3,
+#root .dashboard .education-history-heading p,
+#root .dashboard .resume-detail-meta strong,
+#root .dashboard .resume-detail-meta span,
+#root .dashboard .resume-score-badge span,
+#root .dashboard .resume-score-badge strong,
+#root .dashboard .profile-progress-caption,
+#root .dashboard .profile-progress-caption span {
+  color: var(--sh-text) !important;
+}
+#root .dashboard .profile-photo-copy p,
+#root .dashboard .education-history-heading p,
+#root .dashboard .resume-detail-meta span,
+#root .dashboard .resume-score-badge span,
+#root .dashboard .profile-progress-caption span {
+  color: var(--sh-muted) !important;
+}
+#root .dashboard .resume-score-badge strong {
+  color: var(--sh-success) !important;
 }
 
 .dashboard .panel {
@@ -1075,13 +1106,13 @@ select optgroup {
   border-color: var(--sh-line-glow) !important;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38), 0 0 22px rgba(127, 116, 255, 0.16);
 }
-.candidate-dashboard-stat span,
-.stat-grid article span { color: var(--sh-muted) !important; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
-.candidate-dashboard-stat strong,
-.stat-grid article strong { color: #f7f8ff !important; font-size: 2rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
-.candidate-dashboard-stat small { color: var(--sh-violet-bright) !important; font-size: 0.78rem; font-weight: 650; }
-.stat-status-ready { color: var(--sh-success) !important; }
-.stat-status-needed { color: var(--sh-warning) !important; }
+#root .candidate-dashboard-stat span,
+#root .stat-grid article span { color: var(--sh-muted) !important; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+#root .candidate-dashboard-stat strong,
+#root .stat-grid article strong { color: #f7f8ff !important; font-size: 2rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
+#root .candidate-dashboard-stat small { color: var(--sh-violet-bright) !important; font-size: 0.78rem; font-weight: 650; }
+#root .stat-status-ready { color: var(--sh-success) !important; }
+#root .stat-status-needed { color: var(--sh-warning) !important; }
 
 .profile-progress,
 .score-progress {
@@ -1100,11 +1131,12 @@ select optgroup {
   box-shadow: 0 0 14px rgba(127, 116, 255, 0.6);
   transition: width 0.65s var(--sh-ease);
 }
-.profile-next-steps button,
-.resume-skill-list span,
-.skill-tags span,
-.result-skill-tags span,
-.result-skill-tag {
+#root .profile-next-steps button,
+#root .profile-next-steps span,
+#root .resume-skill-list span,
+#root .skill-tags span,
+#root .result-skill-tags span,
+#root .result-skill-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1112,11 +1144,11 @@ select optgroup {
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 650;
-  background: rgba(127, 116, 255, 0.16) !important;
-  border: 1px solid rgba(166, 157, 255, 0.34) !important;
+  background: rgba(127, 116, 255, 0.18) !important;
+  border: 1px solid rgba(166, 157, 255, 0.36) !important;
   color: #e4e0ff !important;
 }
-.profile-next-steps button:hover { background: rgba(127, 116, 255, 0.3) !important; color: #fff !important; cursor: pointer; }
+#root .profile-next-steps button:hover { background: rgba(127, 116, 255, 0.32) !important; color: #fff !important; cursor: pointer; }
 .skill-tags.missing span {
   background: rgba(255, 124, 150, 0.16) !important;
   border-color: rgba(255, 124, 150, 0.36) !important;
@@ -1332,7 +1364,7 @@ select optgroup {
 .education-year-range > span { color: var(--sh-muted) !important; }
 
 /* ---------- AI Chat Desk (Complete Futuristic Glass Redesign) ---------- */
-.chat-desk {
+#root .chat-desk {
   display: flex !important;
   flex-direction: column;
   min-height: min(76svh, 760px);
@@ -1343,14 +1375,14 @@ select optgroup {
   background: linear-gradient(160deg, rgba(16, 22, 52, 0.94), rgba(8, 12, 30, 0.96)) !important;
   box-shadow: 0 28px 72px rgba(0, 0, 0, 0.45) !important;
 }
-.chat-desk-header {
+#root .chat-desk-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 16px 20px !important;
   border-bottom: 1px solid var(--sh-line) !important;
-  background: linear-gradient(90deg, rgba(28, 34, 78, 0.85), rgba(14, 18, 46, 0.85)) !important;
+  background: linear-gradient(90deg, rgba(28, 34, 78, 0.92), rgba(14, 18, 46, 0.92)) !important;
 }
 .chat-assistant-mark, .chat-mini-mark {
   display: grid; place-items: center;
@@ -1465,16 +1497,16 @@ select optgroup {
   font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--sh-muted) !important;
 }
-.chat-message.user-message {
+#root .chat-message.user-message {
   justify-self: end;
-  background: linear-gradient(135deg, rgba(102, 92, 238, 0.42), rgba(74, 130, 238, 0.28)) !important;
-  border: 1px solid rgba(176, 168, 255, 0.42) !important;
+  background: linear-gradient(135deg, rgba(102, 92, 238, 0.46), rgba(74, 130, 238, 0.32)) !important;
+  border: 1px solid rgba(176, 168, 255, 0.44) !important;
   color: #f6f7ff !important;
   border-bottom-right-radius: 6px !important;
 }
-.chat-message.assistant-message {
+#root .chat-message.assistant-message {
   justify-self: start;
-  background: rgba(20, 27, 60, 0.88) !important;
+  background: rgba(20, 27, 60, 0.92) !important;
   border: 1px solid var(--sh-line-strong) !important;
   color: #eef1ff !important;
   border-top-left-radius: 6px !important;
@@ -1550,26 +1582,26 @@ select optgroup {
   gap: 8px;
 }
 
-.chat-compose-area {
+#root .chat-compose-area {
   padding: 14px 20px 18px !important;
   border-top: 1px solid var(--sh-line) !important;
-  background: rgba(9, 13, 32, 0.94) !important;
+  background: rgba(9, 13, 32, 0.96) !important;
 }
-.chat-composer {
+#root .chat-composer {
   display: flex;
   align-items: flex-end;
   gap: 10px;
   padding: 10px 12px !important;
   border-radius: 20px !important;
   border: 1px solid rgba(176, 188, 255, 0.28) !important;
-  background: rgba(16, 22, 52, 0.9) !important;
+  background: rgba(16, 22, 52, 0.94) !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
 }
-.chat-composer:focus-within {
+#root .chat-composer:focus-within {
   border-color: var(--sh-violet-bright) !important;
   box-shadow: 0 0 0 3px rgba(127, 116, 255, 0.2);
 }
-.chat-composer textarea {
+#root .chat-composer textarea {
   width: 100%;
   background: transparent !important;
   border: 0 !important;
