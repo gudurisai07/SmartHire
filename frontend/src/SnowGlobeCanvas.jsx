@@ -28,7 +28,7 @@ export default function SnowGlobeCanvas() {
         theta,
         radius: 0.62 + ((index * 17) % 35) / 100,
         size: 1.4 + ((index * 7) % 24) / 12,
-        hue: index % 3 === 0 ? '#a69dff' : index % 3 === 1 ? '#4de2f7' : '#d89bff',
+        hue: index % 3 === 0 ? '#F38C2B' : index % 3 === 1 ? '#E7D7BA' : '#6C84C9',
       };
     });
 
@@ -63,9 +63,9 @@ export default function SnowGlobeCanvas() {
 
       // Inner ambient core glow
       const coreGrad = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 1.15);
-      coreGrad.addColorStop(0, 'rgba(139, 130, 255, 0.42)');
-      coreGrad.addColorStop(0.45, 'rgba(77, 226, 247, 0.12)');
-      coreGrad.addColorStop(1, 'rgba(8, 12, 30, 0)');
+      coreGrad.addColorStop(0, 'rgba(243, 140, 43, 0.34)');
+      coreGrad.addColorStop(0.45, 'rgba(231, 215, 186, 0.16)');
+      coreGrad.addColorStop(1, 'rgba(27, 39, 74, 0)');
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, R * 1.15, 0, Math.PI * 2);
@@ -79,11 +79,11 @@ export default function SnowGlobeCanvas() {
         ctx.rotate(t * (i % 2 === 0 ? 0.65 : -0.45) + i * 1.05 + pointerX * 0.35);
         ctx.scale(1, 0.38 + i * 0.12);
         ctx.strokeStyle = i === 0
-          ? 'rgba(166, 157, 255, 0.48)'
+          ? 'rgba(243, 140, 43, 0.56)'
           : i === 1
-            ? 'rgba(77, 226, 247, 0.36)'
-            : 'rgba(194, 100, 255, 0.3)';
-        ctx.lineWidth = 1.4;
+            ? 'rgba(231, 215, 186, 0.45)'
+            : 'rgba(108, 132, 201, 0.42)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(0, 0, R * (0.9 + i * 0.14), 0, Math.PI * 2);
         ctx.stroke();
@@ -143,11 +143,11 @@ export default function SnowGlobeCanvas() {
       ctx.save();
       ctx.translate(cx, cy);
       const badgeGrad = ctx.createLinearGradient(-28, -28, 28, 28);
-      badgeGrad.addColorStop(0, '#9b92ff');
-      badgeGrad.addColorStop(1, '#4f46e5');
+      badgeGrad.addColorStop(0, '#F38C2B');
+      badgeGrad.addColorStop(1, '#1B274A');
       ctx.fillStyle = badgeGrad;
-      ctx.shadowColor = 'rgba(127, 116, 255, 0.72)';
-      ctx.shadowBlur = 28;
+      ctx.shadowColor = 'rgba(243, 140, 43, 0.65)';
+      ctx.shadowBlur = 26;
       ctx.beginPath();
       ctx.roundRect(-28, -28, 56, 56, 18);
       ctx.fill();

@@ -92,7 +92,7 @@ export function Button({
       ? palette.danger
       : palette.accent;
   const containerStyle = variant === 'primary'
-    ? { backgroundColor: darkMode ? '#6d62f5' : colors.green, borderColor: 'transparent' }
+    ? { backgroundColor: '#F38C2B', borderColor: 'transparent' }
     : variant === 'secondary'
       ? { backgroundColor: palette.surface, borderColor: palette.line, borderWidth: 1 }
       : variant === 'danger'
@@ -135,7 +135,7 @@ type InputProps = React.ComponentProps<typeof TextInput> & {
 export function Field({ label, hint, icon, style, ...inputProps }: InputProps) {
   const { darkMode } = useSettings();
   const palette = paletteFor(darkMode);
-  const inputBg = darkMode ? '#0f152b' : colors.white;
+  const inputBg = darkMode ? '#141E3B' : '#FDF9F1';
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: palette.text }]}>{label}</Text>
@@ -179,7 +179,7 @@ export function ChoiceField({
   const palette = paletteFor(darkMode);
   const [visible, setVisible] = useState(false);
   const selected = options.find((option) => option.value === value);
-  const inputBg = darkMode ? '#0f152b' : colors.white;
+  const inputBg = darkMode ? '#141E3B' : '#FDF9F1';
 
   return (
     <View style={styles.field}>

@@ -1,6 +1,6 @@
 import { colors } from '@/constants/theme';
 
-/** Light and dark palettes sharing the SmartHire brand identity. */
+/** Light (Sandal & Navy) and Dark (Midnight Navy & Sandal) palettes with Orange (#F38C2B) accent. */
 export type Palette = {
   background: string;
   surface: string;
@@ -36,19 +36,19 @@ export const lightPalette: Palette = {
 };
 
 export const darkPalette: Palette = {
-  background: '#0b1020',
-  surface: '#161c33',
-  surfaceAlt: '#1d2540',
-  text: '#f0f2fb',
-  textMuted: '#9aa3c0',
-  line: '#2a3352',
-  accent: '#8b92ff',
-  accentSoft: '#232a4d',
-  onAccent: '#0b1020',
-  danger: '#e58a97',
-  dangerSoft: '#33202a',
-  success: '#5ecfa4',
-  successSoft: '#16302b',
+  background: '#101933',
+  surface: '#1B274A',
+  surfaceAlt: '#243463',
+  text: '#FAF3E6',
+  textMuted: '#E7D7BA',
+  line: '#314273',
+  accent: '#F38C2B',
+  accentSoft: '#2B2B3F',
+  onAccent: '#1B274A',
+  danger: '#FF8DA4',
+  dangerSoft: '#3A1F2E',
+  success: '#45E0A8',
+  successSoft: '#15342C',
   statusBarStyle: 'light' as const,
 };
 

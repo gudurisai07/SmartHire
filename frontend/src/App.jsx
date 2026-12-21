@@ -7,7 +7,8 @@ import ChatDesk from './ChatDesk';
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
 import SnowGlobeCanvas from './SnowGlobeCanvas';
-import { CommandPalette, ConnectionBadge, RadialContextDial, ToastIsland } from './SmartUI';
+import { CommandPalette, ConnectionBadge, DotMatrixKit, RadialContextDial, ThemeToggle, ToastIsland } from './SmartUI';
+import { ThemeProvider } from './ThemeContext';
 
 const GRADUATION_YEAR_OPTIONS = Array.from(
   { length: 81 },
@@ -76,64 +77,114 @@ async function photoResponse(response) {
 }
 
 function Landing() {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   return (
-    <main className="landing landing-ai">
-      <div className="ai-aurora" aria-hidden="true"><i /><i /><i /></div>
-      <div className="ai-grid" aria-hidden="true" />
-      <nav className="landing-nav" aria-label="Primary navigation">
-        <Link className="landing-brand" to="/"><span className="brand-symbol">S</span><span>SmartHire<small>AI WORKSPACE</small></span></Link>
-        <div className="landing-nav-links">
-          <a href="#how-it-works">How it works</a>
-          <a href="#candidates">Candidates</a>
-          <a href="#recruiters">Recruiters</a>
-          <a href="#capabilities">AI Tools</a>
+    <div className={`sh-site-shell${sidebarOpen ? '' : ' is-collapsed'}`}>
+      <aside className="sh-site-sidebar" aria-label="Website sidebar navigation">
+        <div className="sh-site-sidebar-brand">
+          <Link className="landing-brand" to="/" style={{ color: '#FAF3E6', textDecoration: 'none' }}>
+            <span className="brand-symbol" style={{ width: 32, height: 32, fontSize: '0.88rem', borderRadius: 10 }}>S</span>
+            <span>SmartHire</span>
+          </Link>
+          <button
+            type="button"
+            className="sh-sidebar-toggle-btn"
+            style={{ background: 'rgba(255,255,255,0.08)', color: '#FAF3E6', borderColor: 'rgba(231,215,186,0.22)' }}
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Collapse sidebar"
+          >
+            <i className="bi bi-chevron-left" aria-hidden="true" />
+          </button>
         </div>
-        <div className="nav-actions">
-          <Link className="nav-login" to="/login">Sign in</Link>
-          <Link className="nav-register primary-button compact-button" to="/register">Get started</Link>
+        <nav className="sh-site-sidebar-nav">
+          <a href="#top"><i className="bi bi-house" aria-hidden="true" /> Home</a>
+          <a href="#dot-matrix"><i className="bi bi-grid-3x3-gap" aria-hidden="true" /> Dot Matrix UI Kit V1</a>
+          <a href="#how-it-works"><i className="bi bi-diagram-3" aria-hidden="true" /> How it works</a>
+          <a href="#candidates"><i className="bi bi-person-badge" aria-hidden="true" /> Candidate portal</a>
+          <a href="#recruiters"><i className="bi bi-briefcase" aria-hidden="true" /> Recruiter portal</a>
+          <a href="#capabilities"><i className="bi bi-cpu" aria-hidden="true" /> AI Capabilities</a>
+          <Link to="/login"><i className="bi bi-box-arrow-in-right" aria-hidden="true" /> Sign in</Link>
+          <Link to="/register"><i className="bi bi-person-plus" aria-hidden="true" /> Create account</Link>
+        </nav>
+        <div className="sh-site-sidebar-foot">
+          <ThemeToggle />
+          <small style={{ color: '#B6A992', fontSize: '0.72rem' }}>Navy · Sandal · Orange UI</small>
         </div>
-      </nav>
+      </aside>
 
-      <section className="landing-hero">
-        <div className="hero-copy">
-          <p className="eyebrow"><span className="live-dot" />AI-POWERED RECRUITMENT INTELLIGENCE</p>
-          <h1>Where ambition<br />meets its <span>next move.</span></h1>
-          <p className="hero-description">
-            SmartHire brings candidates and hiring teams together inside one intelligent workspace for resume analysis,
-            transparent job matching, mock interviews, and streamlined hiring workflows.
-          </p>
-          <div className="hero-cta-row">
-            <Link className="primary-button" to="/register?role=CANDIDATE">
-              <i className="bi bi-person-badge" aria-hidden="true" /> I&rsquo;m a Candidate
-            </Link>
-            <Link className="secondary-button" to="/register?role=RECRUITER">
-              <i className="bi bi-building" aria-hidden="true" /> I&rsquo;m a Recruiter
-            </Link>
-          </div>
-          <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-            <ConnectionBadge />
-            <a className="hero-text-link" style={{ marginLeft: 4 }} href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
-          </div>
-        </div>
+      <div className="sh-site-main" id="top">
+        <main className="landing landing-ai">
+          <div className="ai-aurora" aria-hidden="true"><i /><i /><i /></div>
+          <div className="ai-grid" aria-hidden="true" />
+          <nav className="landing-nav" aria-label="Primary navigation">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className="sh-sidebar-toggle-btn"
+                onClick={() => setSidebarOpen((open) => !open)}
+                aria-label={sidebarOpen ? 'Hide sidebar navigation' : 'Open sidebar navigation'}
+                title="Toggle sidebar navigation"
+              >
+                <i className={`bi ${sidebarOpen ? 'bi-layout-sidebar-inset' : 'bi-list'}`} aria-hidden="true" />
+              </button>
+              <Link className="landing-brand" to="/"><span className="brand-symbol">S</span><span>SmartHire<small>AI WORKSPACE</small></span></Link>
+            </div>
+            <div className="landing-nav-links">
+              <a href="#dot-matrix">Dot Matrix</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#candidates">Candidates</a>
+              <a href="#recruiters">Recruiters</a>
+            </div>
+            <div className="nav-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ThemeToggle compact />
+              <Link className="nav-login" to="/login">Sign in</Link>
+              <Link className="nav-register primary-button compact-button" to="/register">Get started</Link>
+            </div>
+          </nav>
 
-        <div className="hero-snowglobe-wrap">
-          <div className="snowglobe-stage">
-            <SnowGlobeCanvas />
-          </div>
-          <div className="snowglobe-chip snowglobe-chip-a" aria-hidden="true">
-            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-file-earmark-text" /></span>
-            <div><small>RESUME AI</small><strong>ATS &amp; Skill Insights</strong></div>
-          </div>
-          <div className="snowglobe-chip snowglobe-chip-b" aria-hidden="true">
-            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-stars" /></span>
-            <div><small>JOB MATCH</small><strong>Evidence-Based Alignment</strong></div>
-          </div>
-          <div className="snowglobe-chip snowglobe-chip-c" aria-hidden="true">
-            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-mic" /></span>
-            <div><small>MOCK INTERVIEW</small><strong>Text, Audio &amp; Video</strong></div>
-          </div>
-        </div>
-      </section>
+          <section className="landing-hero">
+            <div className="hero-copy">
+              <p className="eyebrow"><span className="live-dot" />AI-POWERED RECRUITMENT INTELLIGENCE</p>
+              <h1>Where ambition<br />meets its <span>next move.</span></h1>
+              <p className="hero-description">
+                SmartHire brings candidates and hiring teams together inside one intelligent workspace for resume analysis,
+                transparent job matching, mock interviews, and streamlined hiring workflows.
+              </p>
+              <div className="hero-cta-row">
+                <Link className="primary-button" to="/register?role=CANDIDATE">
+                  <i className="bi bi-person-badge" aria-hidden="true" /> I&rsquo;m a Candidate
+                </Link>
+                <Link className="secondary-button" to="/register?role=RECRUITER">
+                  <i className="bi bi-building" aria-hidden="true" /> I&rsquo;m a Recruiter
+                </Link>
+              </div>
+              <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                <ConnectionBadge />
+                <a className="hero-text-link" style={{ marginLeft: 4 }} href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
+              </div>
+              <div id="dot-matrix">
+                <DotMatrixKit />
+              </div>
+            </div>
+
+            <div className="hero-snowglobe-wrap">
+              <div className="snowglobe-stage">
+                <SnowGlobeCanvas />
+              </div>
+              <div className="snowglobe-chip snowglobe-chip-a" aria-hidden="true">
+                <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-file-earmark-text" /></span>
+                <div><small>RESUME AI</small><strong>ATS &amp; Skill Insights</strong></div>
+              </div>
+              <div className="snowglobe-chip snowglobe-chip-b" aria-hidden="true">
+                <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-stars" /></span>
+                <div><small>JOB MATCH</small><strong>Evidence-Based Alignment</strong></div>
+              </div>
+              <div className="snowglobe-chip snowglobe-chip-c" aria-hidden="true">
+                <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-mic" /></span>
+                <div><small>MOCK INTERVIEW</small><strong>Text, Audio &amp; Video</strong></div>
+              </div>
+            </div>
+          </section>
 
       <section className="sh-landing-section" id="how-it-works">
         <div className="sh-section-head">
@@ -240,6 +291,8 @@ function Landing() {
         <span>AI Recruitment &amp; Talent Management Platform</span>
       </footer>
     </main>
+    </div>
+    </div>
   );
 }
 
@@ -657,6 +710,8 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [overviewField, setOverviewField] = useState(null);
+  const [fieldsMenuOpen, setFieldsMenuOpen] = useState(true);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -1411,8 +1466,22 @@ function CandidateWorkspace({ initialView = 'overview' }) {
     <main className="dashboard candidate-layout">
       <aside className="dashboard-sidebar">
         <strong className="brand"><span className="brand-symbol" style={{ width: 28, height: 28, fontSize: '0.82rem', borderRadius: 9 }}>S</span>SmartHire</strong>
-        <nav>{menu.map(([key, label, icon]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setError(''); }}><i className={`bi ${icon}`} aria-hidden="true" /> {label}</button>)}
-          <button className={view === 'history' ? 'active' : ''} onClick={loadInterviewHistory}><i className="bi bi-clock-history" aria-hidden="true" /> Interview history</button>
+        <nav>
+          <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setError(''); }}><i className="bi bi-speedometer2" aria-hidden="true" /> Dashboard</button>
+          <button type="button" className="sh-sidebar-group-btn" onClick={() => setFieldsMenuOpen((open) => !open)} aria-expanded={fieldsMenuOpen}>
+            <span>Workspace Fields</span>
+            <i className={`bi ${fieldsMenuOpen ? 'bi-chevron-up' : 'bi-chevron-down'}`} aria-hidden="true" />
+          </button>
+          {fieldsMenuOpen && menu.slice(1).map(([key, label, icon]) => (
+            <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setError(''); }}>
+              <i className={`bi ${icon}`} aria-hidden="true" /> {label}
+            </button>
+          ))}
+          {fieldsMenuOpen && (
+            <button className={view === 'history' ? 'active' : ''} onClick={loadInterviewHistory}>
+              <i className="bi bi-clock-history" aria-hidden="true" /> Interview history
+            </button>
+          )}
           <Link to="/account/password"><i className="bi bi-shield-lock" aria-hidden="true" /> Change password</Link>
         </nav>
         <div className="sidebar-account"><span>Signed in as</span><strong>{user.name || user.email || 'Candidate'}</strong><small>Candidate</small></div>
@@ -1422,6 +1491,7 @@ function CandidateWorkspace({ initialView = 'overview' }) {
         <header>
           <div><p>Candidate workspace</p><h1>{menu.find(([key]) => key === view)?.[1] || 'Interview history'}</h1></div>
           <div className="dashboard-header-actions">
+            <ThemeToggle compact />
             <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
               <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
             </button>
@@ -1435,97 +1505,128 @@ function CandidateWorkspace({ initialView = 'overview' }) {
 
         {view === 'overview' && <>
           <section className="dashboard-welcome">
-            <div><p className="eyebrow">YOUR CAREER SPACE</p><h2>Welcome back, {(profile?.name || user.name || 'Candidate').trim().split(/\s+/)[0]}</h2><p>Keep your profile current and discover roles that fit your next step.</p></div>
+            <div><p className="eyebrow">YOUR CAREER SPACE</p><h2>Welcome back, {(profile?.name || user.name || 'Candidate').trim().split(/\s+/)[0]}</h2><p>Select any field below to view its details, or use the sidebar menu to jump directly to a tool.</p></div>
             <button className="primary-button compact-button" onClick={() => setView('jobs')}>Explore jobs</button>
           </section>
-          <div className="stat-grid">
-            <button type="button" className="candidate-dashboard-stat" onClick={() => setView('applications')}><span>Applications</span><strong>{stats.jobsApplied ?? applications.length}</strong><small>View activity →</small></button>
-            <button type="button" className="candidate-dashboard-stat" onClick={() => setView('profile')}><span>Profile strength</span><strong>{profileCompletion == null ? '—' : `${profileCompletion}%`}</strong><small>Complete profile →</small></button>
-            <button type="button" className="candidate-dashboard-stat" onClick={() => setView('resume')}><span>Resume status</span><strong className={profile?.resumePath ? 'stat-status-ready' : 'stat-status-needed'}>{profile?.resumePath ? 'Ready' : 'Add resume'}</strong><small>{profile?.resumePath ? 'Review insights →' : 'Upload PDF →'}</small></button>
+
+          <div className="sh-field-grid" aria-label="Dashboard fields">
+            {[
+              ['strength', 'Profile strength', profileCompletion == null ? '—' : `${profileCompletion}%`, 'Click to inspect', 'bi-person-check'],
+              ['resume', 'Resume details', profile?.resumePath ? (dashboardResumeScore > 0 ? `${dashboardResumeScore}/100` : 'Uploaded') : 'Add PDF', 'Click to view extracted info', 'bi-file-earmark-text'],
+              ['projects', 'Projects', `${projects.length} saved`, 'Click to view projects', 'bi-kanban'],
+              ['jobs', 'Recommended jobs', `${jobs.length} active`, 'Click to preview openings', 'bi-briefcase'],
+              ['applications', 'Recent applications', `${stats.jobsApplied ?? applications.length} sent`, 'Click to view activity', 'bi-send-check'],
+              ['actions', 'Quick actions', 'AI Tools', 'Click for shortcuts', 'bi-lightning-charge'],
+            ].map(([key, label, value, hint, icon]) => (
+              <button
+                key={key}
+                type="button"
+                className={`sh-field-card${overviewField === key ? ' is-active' : ''}`}
+                onClick={() => setOverviewField((current) => (current === key ? null : key))}
+              >
+                <span className="sh-field-card-icon"><i className={`bi ${icon}`} aria-hidden="true" /></span>
+                <span className="sh-field-card-copy">
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                  <small>{overviewField === key ? 'Showing below · Click to hide' : hint}</small>
+                </span>
+              </button>
+            ))}
           </div>
-          <div className="candidate-dashboard-grid">
-            <div className="candidate-dashboard-primary">
-              <section className="panel profile-completion-panel">
-                <div className="profile-completion-heading">
-                  <div><p className="eyebrow">PROFILE STRENGTH</p><h2>Build a stronger profile</h2><p>Complete these details so employers can better understand your background.</p></div>
-                  <strong className="completion-value">{profileCompletion == null ? '—' : `${profileCompletion}%`}</strong>
-                </div>
-                <div className="profile-progress" role="progressbar" aria-label="Profile completion" aria-valuenow={profileCompletion ?? 0} aria-valuemin="0" aria-valuemax="100">
-                  <span style={{ width: `${profileCompletion ?? 0}%` }} />
-                </div>
-                <div className="profile-progress-caption"><span>{completedProfileItems.length} of {profileChecklist.length} profile sections complete</span><span>{profileNextSteps.length ? `${profileChecklist.length - completedProfileItems.length} to go` : 'All set'}</span></div>
-                <div className="profile-next-steps">
-                  {profileNextSteps.length ? profileNextSteps.map(([key, label]) => <button type="button" key={key} onClick={() => setView(key === 'resumePath' ? 'resume' : 'profile')}>{label}</button>) : <span className="profile-complete-label">Your profile is complete</span>}
-                </div>
-                <button className="text-button completion-action" onClick={() => setView('profile')}>{profileNextSteps.length ? 'Complete your profile' : 'Review your profile'}</button>
-              </section>
-              {profile && <section className="panel resume-profile-insights">
-                <div className="section-heading">
-                  <div><p className="eyebrow">RESUME ANALYSIS</p><h2>Resume details</h2><p className="muted-copy">Saved profile information and highlights from your resume.</p></div>
-                  <div className="resume-score-badge"><span>Resume score</span><strong>{profile.resumePath && dashboardResumeScore > 0 ? `${dashboardResumeScore}/100` : profile.resumePath ? 'Pending' : 'No resume'}</strong></div>
-                </div>
-                {dashboardHasResumeDetails ? <>
-                  {(profile.phone || profile.location || profile.experienceYears != null) && <div className="resume-detail-meta">
-                    {profile.phone && <div><span>Phone</span><strong>{profile.phone}</strong></div>}
-                    {profile.location && <div><span>Location</span><strong>{profile.location}</strong></div>}
-                    {profile.experienceYears != null && <div><span>Experience</span><strong>{profile.experienceYears}{profile.experienceYears >= 10 ? '+' : ''} years</strong></div>}
-                  </div>}
-                  {profile.professionalSummary && <div className="resume-detail-block"><h3>Professional summary</h3><p className="resume-summary-copy">{profile.professionalSummary}</p></div>}
-                  {dashboardSkills.length > 0 && <div className="resume-detail-block"><h3>Skills</h3><div className="resume-skill-list">{dashboardSkills.slice(0, 8).map((skill) => <span key={skill}>{skill}</span>)}{dashboardSkills.length > 8 && <span>+{dashboardSkills.length - 8} more</span>}</div></div>}
-                  {dashboardEducation.length > 0 && <div className="resume-detail-block"><h3>Education</h3><div className="resume-education-list">
-                    {dashboardEducation.map((entry, index) => {
-                      const levelLabel = EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification';
-                      return <div className="resume-education-row" key={`${entry.level || 'legacy'}-${entry.endYear || entry.graduationYear || index}`}>
-                        <strong>{entry.course || entry.qualification || levelLabel}</strong>
-                        <span>{[entry.specialization, entry.institution, entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear].filter(Boolean).join(' · ') || levelLabel}</span>
-                      </div>;
-                    })}
-                  </div></div>}
-                  {dashboardExperience && <div className="resume-detail-block"><h3>Experience details</h3><p className="resume-experience-copy">{dashboardExperience}</p></div>}
-                </> : <p className="empty-state">Upload and analyze your resume to see extracted skills, education, and experience here.</p>}
-                <button type="button" className="text-button" onClick={() => setView('resume')}>{profile.resumePath ? 'Open resume analysis' : 'Upload a resume'}</button>
-              </section>}
-              <section className="panel candidate-projects-dashboard">
-                <div className="section-heading">
-                  <div><h2>Projects</h2><p className="muted-copy">Showcase work you’ve built and links employers can explore.</p></div>
-                  <button type="button" className="text-button" onClick={() => setView('profile')}>Manage projects</button>
-                </div>
-                {projects.length ? projects.slice(0, 3).map((project) => (
-                  <article className="dashboard-project-row" key={project.id}>
-                    <div><strong>{project.title}</strong><p>{project.clientName} · {project.status === 'FINISHED' ? 'Finished' : 'In progress'}</p></div>
-                    <div className="project-link-actions">
-                      {project.liveDemoUrl && <a href={project.liveDemoUrl} target="_blank" rel="noreferrer"><i className="bi bi-box-arrow-up-right" aria-hidden="true" /> Live demo</a>}
-                      {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noreferrer"><i className="bi bi-github" aria-hidden="true" /> GitHub</a>}
-                    </div>
-                  </article>
-                )) : <div className="project-empty-state"><p>Add a project with a live demo or GitHub link to highlight your work.</p><button type="button" className="secondary-button compact-button" onClick={() => { setView('profile'); openProjectEditor(); }}>Add project</button></div>}
-              </section>
-              <section className="panel"><div className="section-heading"><div><h2>Recommended jobs</h2><p className="muted-copy">Explore current openings that could be a good fit.</p></div><button className="text-button" onClick={() => setView('jobs')}>Browse all</button></div>
-                {jobs.slice(0, 4).map((job) => <CandidateJobCard key={job.id} job={job} onApply={() => { setApplyJob(job); setApplyMethod(profile?.resumePath ? 'WITH_RESUME' : 'MANUAL'); }} />)}
-                {!jobs.length && <p className="empty-state">There are no active jobs at the moment.</p>}
-              </section>
-            </div>
-            <aside className="candidate-dashboard-secondary">
-              <section className="panel resume-status-card">
-                <p className="eyebrow">{profile?.resumePath ? 'RESUME READY' : 'NEXT STEP'}</p>
-                <h2>{profile?.resumePath ? 'Your resume is uploaded' : 'Add your resume'}</h2>
-                <p>{profile?.resumePath ? 'Analyze your experience and use your resume when applying.' : 'Upload a PDF to unlock resume analysis and faster applications.'}</p>
-                {profile?.resumePath
-                  ? <div className="resume-status-actions"><button className="secondary-button compact-button" onClick={openResume}>View resume</button><button className="primary-button compact-button" onClick={() => analyzeResume()} disabled={busy}>{busy ? 'Analyzing…' : 'Analyze'}</button></div>
-                  : <button className="primary-button compact-button" onClick={() => setView('resume')}>Upload resume</button>}
-              </section>
-              <section className="panel quick-actions-panel">
-                <h2>Quick actions</h2>
-                <button onClick={() => setView('matching')}>Find your job match <span>&gt;</span></button>
-                <button onClick={() => setView('questions')}>Practice interview questions <span>&gt;</span></button>
-                <button onClick={() => setView('resume')}>Review your resume <span>&gt;</span></button>
-              </section>
-              <section className="panel"><div className="section-heading"><div><h2>Recent applications</h2><p className="muted-copy">Track your latest activity.</p></div><button className="text-button" onClick={() => setView('applications')}>View all</button></div>
-                {applications.slice(0, 3).map((application) => <ApplicationRow application={application} key={application.id} />)}
-                {!applications.length && <p className="empty-state">Your submitted applications will appear here.</p>}
-              </section>
-            </aside>
-          </div>
+
+          {overviewField === 'strength' && (
+            <section className="panel profile-completion-panel">
+              <div className="profile-completion-heading">
+                <div><p className="eyebrow">PROFILE STRENGTH</p><h2>Build a stronger profile</h2><p>Complete these details so employers can better understand your background.</p></div>
+                <strong className="completion-value">{profileCompletion == null ? '—' : `${profileCompletion}%`}</strong>
+              </div>
+              <div className="profile-progress" role="progressbar" aria-label="Profile completion" aria-valuenow={profileCompletion ?? 0} aria-valuemin="0" aria-valuemax="100">
+                <span style={{ width: `${profileCompletion ?? 0}%` }} />
+              </div>
+              <div className="profile-progress-caption"><span>{completedProfileItems.length} of {profileChecklist.length} profile sections complete</span><span>{profileNextSteps.length ? `${profileChecklist.length - completedProfileItems.length} to go` : 'All set'}</span></div>
+              <div className="profile-next-steps">
+                {profileNextSteps.length ? profileNextSteps.map(([key, label]) => <button type="button" key={key} onClick={() => setView(key === 'resumePath' ? 'resume' : 'profile')}>{label}</button>) : <span className="profile-complete-label">Your profile is complete</span>}
+              </div>
+              <button className="text-button completion-action" onClick={() => setView('profile')}>{profileNextSteps.length ? 'Complete your profile' : 'Review your profile'}</button>
+            </section>
+          )}
+
+          {overviewField === 'resume' && profile && (
+            <section className="panel resume-profile-insights">
+              <div className="section-heading">
+                <div><p className="eyebrow">RESUME ANALYSIS</p><h2>Resume details</h2><p className="muted-copy">Saved profile information and highlights from your resume.</p></div>
+                <div className="resume-score-badge"><span>Resume score</span><strong>{profile.resumePath && dashboardResumeScore > 0 ? `${dashboardResumeScore}/100` : profile.resumePath ? 'Pending' : 'No resume'}</strong></div>
+              </div>
+              {dashboardHasResumeDetails ? <>
+                {(profile.phone || profile.location || profile.experienceYears != null) && <div className="resume-detail-meta">
+                  {profile.phone && <div><span>Phone</span><strong>{profile.phone}</strong></div>}
+                  {profile.location && <div><span>Location</span><strong>{profile.location}</strong></div>}
+                  {profile.experienceYears != null && <div><span>Experience</span><strong>{profile.experienceYears}{profile.experienceYears >= 10 ? '+' : ''} years</strong></div>}
+                </div>}
+                {profile.professionalSummary && <div className="resume-detail-block"><h3>Professional summary</h3><p className="resume-summary-copy">{profile.professionalSummary}</p></div>}
+                {dashboardSkills.length > 0 && <div className="resume-detail-block"><h3>Skills</h3><div className="resume-skill-list">{dashboardSkills.slice(0, 8).map((skill) => <span key={skill}>{skill}</span>)}{dashboardSkills.length > 8 && <span>+{dashboardSkills.length - 8} more</span>}</div></div>}
+                {dashboardEducation.length > 0 && <div className="resume-detail-block"><h3>Education</h3><div className="resume-education-list">
+                  {dashboardEducation.map((entry, index) => {
+                    const levelLabel = EDUCATION_HISTORY_LEVELS.find(([level]) => level === entry.level)?.[1] || 'Qualification';
+                    return <div className="resume-education-row" key={`${entry.level || 'legacy'}-${entry.endYear || entry.graduationYear || index}`}>
+                      <strong>{entry.course || entry.qualification || levelLabel}</strong>
+                      <span>{[entry.specialization, entry.institution, entry.startYear && entry.endYear ? `${entry.startYear} – ${entry.endYear}` : entry.endYear || entry.graduationYear].filter(Boolean).join(' · ') || levelLabel}</span>
+                    </div>;
+                  })}
+                </div></div>}
+                {dashboardExperience && <div className="resume-detail-block"><h3>Experience details</h3><p className="resume-experience-copy">{dashboardExperience}</p></div>}
+              </> : <p className="empty-state">Upload and analyze your resume to see extracted skills, education, and experience here.</p>}
+              <div className="resume-status-actions" style={{ marginTop: 14 }}>
+                {profile?.resumePath && <button className="secondary-button compact-button" onClick={openResume}>View resume</button>}
+                <button type="button" className="primary-button compact-button" onClick={() => setView('resume')}>{profile.resumePath ? 'Open resume analysis' : 'Upload a resume'}</button>
+              </div>
+            </section>
+          )}
+
+          {overviewField === 'projects' && (
+            <section className="panel candidate-projects-dashboard">
+              <div className="section-heading">
+                <div><h2>Projects</h2><p className="muted-copy">Showcase work you’ve built and links employers can explore.</p></div>
+                <button type="button" className="text-button" onClick={() => setView('profile')}>Manage projects</button>
+              </div>
+              {projects.length ? projects.slice(0, 3).map((project) => (
+                <article className="dashboard-project-row" key={project.id}>
+                  <div><strong>{project.title}</strong><p>{project.clientName} · {project.status === 'FINISHED' ? 'Finished' : 'In progress'}</p></div>
+                  <div className="project-link-actions">
+                    {project.liveDemoUrl && <a href={project.liveDemoUrl} target="_blank" rel="noreferrer"><i className="bi bi-box-arrow-up-right" aria-hidden="true" /> Live demo</a>}
+                    {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noreferrer"><i className="bi bi-github" aria-hidden="true" /> GitHub</a>}
+                  </div>
+                </article>
+              )) : <div className="project-empty-state"><p>Add a project with a live demo or GitHub link to highlight your work.</p><button type="button" className="secondary-button compact-button" onClick={() => { setView('profile'); openProjectEditor(); }}>Add project</button></div>}
+            </section>
+          )}
+
+          {overviewField === 'jobs' && (
+            <section className="panel">
+              <div className="section-heading"><div><h2>Recommended jobs</h2><p className="muted-copy">Explore current openings that could be a good fit.</p></div><button className="text-button" onClick={() => setView('jobs')}>Browse all</button></div>
+              {jobs.slice(0, 4).map((job) => <CandidateJobCard key={job.id} job={job} onApply={() => { setApplyJob(job); setApplyMethod(profile?.resumePath ? 'WITH_RESUME' : 'MANUAL'); }} />)}
+              {!jobs.length && <p className="empty-state">There are no active jobs at the moment.</p>}
+            </section>
+          )}
+
+          {overviewField === 'applications' && (
+            <section className="panel">
+              <div className="section-heading"><div><h2>Recent applications</h2><p className="muted-copy">Track your latest activity.</p></div><button className="text-button" onClick={() => setView('applications')}>View all</button></div>
+              {applications.slice(0, 3).map((application) => <ApplicationRow application={application} key={application.id} />)}
+              {!applications.length && <p className="empty-state">Your submitted applications will appear here.</p>}
+            </section>
+          )}
+
+          {overviewField === 'actions' && (
+            <section className="panel quick-actions-panel">
+              <h2>Quick actions</h2>
+              <button onClick={() => setView('matching')}>Find your job match <span>&gt;</span></button>
+              <button onClick={() => setView('questions')}>Practice interview questions <span>&gt;</span></button>
+              <button onClick={() => setView('resume')}>Review your resume <span>&gt;</span></button>
+              <button onClick={() => setView('mock')}>Start mock interview <span>&gt;</span></button>
+              <button onClick={() => setView('chat')}>Open AI career assistant <span>&gt;</span></button>
+            </section>
+          )}
         </>}
 
         {view === 'profile' && <form className="panel job-form" onSubmit={saveProfile}>
@@ -2163,6 +2264,8 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
   const [form, setForm] = useState(emptyJobForm());
   const [cmdOpen, setCmdOpen] = useState(false);
   const [recruiterPhotoUrl, setRecruiterPhotoUrl] = useState('');
+  const [recruiterOverviewField, setRecruiterOverviewField] = useState(null);
+  const [fieldsMenuOpen, setFieldsMenuOpen] = useState(true);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -2489,10 +2592,16 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
         <strong className="brand"><span className="brand-symbol" style={{ width: 28, height: 28, fontSize: '0.82rem', borderRadius: 9 }}>S</span>SmartHire</strong>
         <nav>
           <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}><i className="bi bi-speedometer2" aria-hidden="true" /> Overview</button>
-          <button className={view === 'jobs' && !showForm ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}><i className="bi bi-briefcase" aria-hidden="true" /> Manage jobs</button>
-          <button className={view === 'jobs' && showForm ? 'active' : ''} onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}><i className="bi bi-plus-circle" aria-hidden="true" /> Post a job</button>
-          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><i className="bi bi-chat-dots" aria-hidden="true" /> AI hiring assistant</button>
-          <Link to="/recruiter/profile"><i className="bi bi-building" aria-hidden="true" /> My profile</Link>
+          <button type="button" className="sh-sidebar-group-btn" onClick={() => setFieldsMenuOpen((open) => !open)} aria-expanded={fieldsMenuOpen}>
+            <span>Recruiter Fields</span>
+            <i className={`bi ${fieldsMenuOpen ? 'bi-chevron-up' : 'bi-chevron-down'}`} aria-hidden="true" />
+          </button>
+          {fieldsMenuOpen && <>
+            <button className={view === 'jobs' && !showForm ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}><i className="bi bi-briefcase" aria-hidden="true" /> Manage jobs</button>
+            <button className={view === 'jobs' && showForm ? 'active' : ''} onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}><i className="bi bi-plus-circle" aria-hidden="true" /> Post a job</button>
+            <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><i className="bi bi-chat-dots" aria-hidden="true" /> AI hiring assistant</button>
+            <Link to="/recruiter/profile"><i className="bi bi-building" aria-hidden="true" /> My profile</Link>
+          </>}
           <Link to="/account/password"><i className="bi bi-shield-lock" aria-hidden="true" /> Change password</Link>
         </nav>
         <div className="sidebar-account">
@@ -2509,6 +2618,7 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
             <h1>{view === 'applicants' ? `Applicants · ${selectedJob?.title || ''}` : view === 'jobs' ? 'Manage job postings' : view === 'chat' ? 'Hiring assistant' : 'Overview'}</h1>
           </div>
           <div className="dashboard-header-actions">
+            <ThemeToggle compact />
             <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
               <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
             </button>
@@ -2524,20 +2634,40 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
         {notice && <div className={`notice ${warning ? 'warning-notice' : 'success-notice'}`} role="status">{notice}</div>}
 
         {view === 'overview' && <>
-          <div className="stat-grid">
-            {[
-              ['Your job postings', stats.totalJobs ?? 0],
-              ['Applications received', stats.totalApplications ?? 0],
-              ['Shortlisted', stats.shortlistedCandidates ?? 0],
-              ['Rejected', stats.rejectedCandidates ?? 0]
-            ].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
-          </div>
-          <section className="panel">
-            <div className="section-heading"><h2>Recent job postings</h2><button className="text-button" onClick={() => setView('jobs')}>View all</button></div>
-            {jobs.length ? jobs.slice(0, 5).map((job) => (
-              <JobRow key={job.id} job={job} onApplicants={openApplicants} onEdit={startEdit} onToggle={toggleJob} onDelete={deleteJob} />
-            )) : <p className="empty-state">You haven’t posted any jobs yet. Create your first job posting to get started.</p>}
+          <section className="dashboard-welcome">
+            <div><p className="eyebrow">HIRING COMMAND CENTER</p><h2>Welcome back, {(user.name || 'Recruiter').trim().split(/\s+/)[0]}</h2><p>Click any metric field below to inspect recent postings or jump directly into a workflow.</p></div>
+            <button className="primary-button compact-button" onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}>+ Post a job</button>
           </section>
+          <div className="sh-field-grid">
+            {[
+              ['postings', 'Your job postings', stats.totalJobs ?? 0, 'Click to view postings', 'bi-briefcase'],
+              ['applications', 'Applications received', stats.totalApplications ?? 0, 'Click to open jobs & applicants', 'bi-people'],
+              ['shortlisted', 'Shortlisted', stats.shortlistedCandidates ?? 0, 'Click to review candidates', 'bi-person-check'],
+              ['rejected', 'Rejected', stats.rejectedCandidates ?? 0, 'Click to view postings', 'bi-person-x']
+            ].map(([key, label, value, hint, icon]) => (
+              <button
+                key={key}
+                type="button"
+                className={`sh-field-card${recruiterOverviewField === key ? ' is-active' : ''}`}
+                onClick={() => setRecruiterOverviewField((current) => (current === key ? null : key))}
+              >
+                <span className="sh-field-card-icon"><i className={`bi ${icon}`} aria-hidden="true" /></span>
+                <span className="sh-field-card-copy">
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                  <small>{recruiterOverviewField === key ? 'Showing below · Click to hide' : hint}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {recruiterOverviewField && (
+            <section className="panel">
+              <div className="section-heading"><h2>Recent job postings</h2><button className="text-button" onClick={() => setView('jobs')}>View all</button></div>
+              {jobs.length ? jobs.slice(0, 5).map((job) => (
+                <JobRow key={job.id} job={job} onApplicants={openApplicants} onEdit={startEdit} onToggle={toggleJob} onDelete={deleteJob} />
+              )) : <p className="empty-state">You haven’t posted any jobs yet. Create your first job posting to get started.</p>}
+            </section>
+          )}
         </>}
 
         {view === 'jobs' && <>
@@ -2687,7 +2817,8 @@ function Protected({ role, children }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
@@ -2730,5 +2861,6 @@ export default function App() {
         <Route path="*" element={<Placeholder title="Page not found" />} />
       </Routes>
     </BrowserRouter>
+    </ThemeProvider>
   );
 }
