@@ -389,6 +389,8 @@ html, body {
   color: #FAF3E6 !important;
 }
 #root .dashboard-sidebar .brand { color: #FAF3E6 !important; border-bottom-color: rgba(231, 215, 186, 0.2) !important; }
+#root .dashboard-sidebar .brand::before,
+#root .landing-brand::before { content: none !important; display: none !important; }
 #root .dashboard-sidebar nav a,
 #root .dashboard-sidebar nav button {
   color: #E7D7BA !important;
@@ -436,14 +438,45 @@ html, body {
 #root .candidate-main > header h1,
 #root .recruiter-main > header h1 { color: var(--sh-text) !important; }
 
-#root .dashboard-welcome {
+#root .dashboard .dashboard-welcome {
   background: linear-gradient(125deg, #1B274A 0%, #243463 60%, #1B274A 100%) !important;
-  border: 1px solid rgba(243, 140, 43, 0.42) !important;
+  border: 1px solid rgba(243, 140, 43, 0.48) !important;
   color: #FAF3E6 !important;
 }
-#root .dashboard-welcome h2 { color: #FAF3E6 !important; }
-#root .dashboard-welcome p { color: #E7D7BA !important; }
-#root .dashboard-welcome .eyebrow { color: #F38C2B !important; }
+#root .dashboard .dashboard-welcome h2 { color: #FAF3E6 !important; }
+#root .dashboard .dashboard-welcome p { color: #E7D7BA !important; }
+#root .dashboard .dashboard-welcome .eyebrow { color: #F38C2B !important; }
+
+#root .sh-radial-trigger {
+  background: linear-gradient(135deg, #F38C2B, #1B274A) !important;
+  border-color: rgba(231, 215, 186, 0.55) !important;
+  box-shadow: 0 12px 32px rgba(27, 39, 74, 0.36) !important;
+}
+#root .sh-radial-item {
+  background: #1B274A !important;
+  border-color: rgba(243, 140, 43, 0.4) !important;
+  color: #FAF3E6 !important;
+}
+#root .sh-cmd-trigger {
+  background: var(--sh-surface) !important;
+  border-color: var(--sh-line-strong) !important;
+  color: var(--sh-text) !important;
+}
+#root .sh-cmd-trigger kbd {
+  background: rgba(243, 140, 43, 0.16) !important;
+  color: var(--sh-text) !important;
+  border-color: var(--sh-line) !important;
+}
+#root .sh-conn-pill {
+  background: var(--sh-surface) !important;
+  border-color: var(--sh-line-strong) !important;
+  color: var(--sh-text) !important;
+}
+#root .sh-conn-pill.is-online {
+  background: var(--sh-success-bg) !important;
+  border-color: var(--sh-success) !important;
+  color: var(--sh-success) !important;
+}
 
 /* Focused Field Selector Grid on Dashboard */
 .sh-field-grid {

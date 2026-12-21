@@ -2075,6 +2075,7 @@ function JsonResult({ data, variant }) {
 }
 
 function ResumeAnalysisDashboard({ data }) {
+  const [activeSection, setActiveSection] = useState(null);
   if (!data) return null;
   const score = Number(data.atsScore ?? data.resumeQualityScore ?? data.score);
   const validScore = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : null;
@@ -2082,26 +2083,58 @@ function ResumeAnalysisDashboard({ data }) {
   const improvements = data.recommendedImprovements ?? data.improvements ?? data.weaknesses ?? [];
   const educationHistory = Array.isArray(data.educationHistory) ? data.educationHistory : [];
   const workExperience = Array.isArray(data.workExperience) ? data.workExperience : [];
+  const hasProfileDetails = Boolean(data.phone || data.location || (data.experienceYears != null && data.experienceYears !== '') || data.professionalSummary);
+
+  const sections = [
+    { id: 'strengths', label: 'Strengths', hint: 'Click to view', icon: 'bi-check2-circle', show: true },
+    { id: 'improvements', label: 'Improvements', hint: 'Click to view', icon: 'bi-lightbulb', show: true },
+    { id: 'skills', label: 'Skills found', hint: 'Click to view', icon: 'bi-tags', show: true },
+    { id: 'profile', label: 'Profile details found', hint: 'Click to view', icon: 'bi-person-lines-fill', show: hasProfileDetails },
+    { id: 'education', label: 'Education found', hint: 'Click to view', icon: 'bi-mortarboard', show: educationHistory.length > 0 },
+    { id: 'experience', label: 'Experience found', hint: 'Click to view', icon: 'bi-briefcase', show: workExperience.length > 0 },
+  ].filter((item) => item.show);
+
   return <section className="resume-analysis-dashboard">
     <div className="resume-analysis-hero">
       <div><span className="eyebrow">RESUME HEALTH</span><h3>ATS compatibility</h3><p>Score reflects structure, readability, skills and ATS readiness.</p></div>
       <div className="ats-chart-wrap" role="img" aria-label={validScore == null ? 'Resume score is not available yet' : `Resume score: ${validScore} out of 100`}>
-        {validScore == null ? <div className="ats-score-empty">—<small>Run analysis</small></div> : <><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={[{value:validScore},{value:100-validScore}]} dataKey="value" innerRadius="76%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="none" cornerRadius={8}><Cell fill="#a9e62d"/><Cell fill="#e5e9dc"/></Pie></PieChart></ResponsiveContainer><div className="ats-score-center"><small>RESUME SCORE</small><strong>{validScore}</strong><span>out of 100</span></div></>}
+        {validScore == null ? <div className="ats-score-empty">—<small>Run analysis</small></div> : <><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={[{value:validScore},{value:100-validScore}]} dataKey="value" innerRadius="76%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="none" cornerRadius={8}><Cell fill="#F38C2B"/><Cell fill="rgba(231, 215, 186, 0.24)"/></Pie></PieChart></ResponsiveContainer><div className="ats-score-center"><small>RESUME SCORE</small><strong>{validScore}</strong><span>out of 100</span></div></>}
       </div>
     </div>
-    <div className="resume-analysis-cards">
-      {(data.phone || data.location || data.experienceYears != null || data.professionalSummary) && <article><h4>Profile details found</h4>
-        {data.phone && <p><strong>Phone:</strong> {data.phone}</p>}
-        {data.location && <p><strong>Location:</strong> {data.location}</p>}
-        {data.experienceYears != null && data.experienceYears !== '' && <p><strong>Experience:</strong> {data.experienceYears} years</p>}
-        {data.professionalSummary && <p>{data.professionalSummary}</p>}
-      </article>}
-      {educationHistory.length > 0 && <article><h4>Education found</h4><StructuredResultValue value={educationHistory}/></article>}
-      {workExperience.length > 0 && <article><h4>Experience found</h4><StructuredResultValue value={workExperience}/></article>}
-      <article><h4>Strengths</h4><StructuredResultValue value={strengths}/></article>
-      <article><h4>Improvements</h4><StructuredResultValue value={improvements}/></article>
-      <article><h4>Skills found</h4><StructuredResultValue value={data.technicalSkills ?? data.skills} skillMode/></article>
+
+    <div className="sh-field-grid" style={{ marginTop: 16 }}>
+      {sections.map((section) => (
+        <button
+          key={section.id}
+          type="button"
+          className={`sh-field-card${activeSection === section.id ? ' is-active' : ''}`}
+          onClick={() => setActiveSection((current) => (current === section.id ? null : section.id))}
+        >
+          <span className="sh-field-card-icon"><i className={`bi ${section.icon}`} aria-hidden="true" /></span>
+          <span className="sh-field-card-copy">
+            <span>RESUME INSIGHT</span>
+            <strong>{section.label}</strong>
+            <small>{activeSection === section.id ? 'Open below · Click to close' : section.hint}</small>
+          </span>
+        </button>
+      ))}
     </div>
+
+    {activeSection && (
+      <div className="resume-analysis-cards" style={{ marginTop: 16, gridTemplateColumns: '1fr' }}>
+        {activeSection === 'profile' && hasProfileDetails && <article><h4>Profile details found</h4>
+          {data.phone && <p><strong>Phone:</strong> {data.phone}</p>}
+          {data.location && <p><strong>Location:</strong> {data.location}</p>}
+          {data.experienceYears != null && data.experienceYears !== '' && <p><strong>Experience:</strong> {data.experienceYears} years</p>}
+          {data.professionalSummary && <p>{data.professionalSummary}</p>}
+        </article>}
+        {activeSection === 'education' && educationHistory.length > 0 && <article><h4>Education found</h4><StructuredResultValue value={educationHistory}/></article>}
+        {activeSection === 'experience' && workExperience.length > 0 && <article><h4>Experience found</h4><StructuredResultValue value={workExperience}/></article>}
+        {activeSection === 'strengths' && <article><h4>Strengths</h4><StructuredResultValue value={strengths}/></article>}
+        {activeSection === 'improvements' && <article><h4>Improvements</h4><StructuredResultValue value={improvements}/></article>}
+        {activeSection === 'skills' && <article><h4>Skills found</h4><StructuredResultValue value={data.technicalSkills ?? data.skills} skillMode/></article>}
+      </div>
+    )}
   </section>;
 }
 
