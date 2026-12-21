@@ -75,20 +75,34 @@ async function photoResponse(response) {
 
 function Landing() {
   return (
-    <main className="landing">
+    <main className="landing landing-ai">
+      <div className="ai-aurora" aria-hidden="true"><i /><i /><i /></div>
+      <div className="ai-grid" aria-hidden="true" />
       <nav className="landing-nav">
-        <Link className="landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link>
-        <div className="landing-nav-links"><Link to="/">Home</Link></div>
+        <Link className="landing-brand" to="/"><span className="brand-symbol">S</span><span>SmartHire<small>AI WORKSPACE</small></span></Link>
+        <div className="landing-nav-links"><Link to="/">Home</Link><a href="#how-it-works">How it works</a></div>
         <div className="nav-actions"><Link className="nav-login" to="/login">Sign in</Link><Link className="nav-register" to="/register">Get started</Link></div>
       </nav>
       <section className="landing-hero">
         <div className="hero-copy">
-          <p className="eyebrow">SMART HIRING, SIMPLIFIED</p>
-          <h1>Your next move <span>starts here.</span></h1>
-          <p className="hero-description">A clear, simple workspace for finding opportunities and building your team.</p>
+          <p className="eyebrow"><span className="live-dot" />AI-POWERED CAREER INTELLIGENCE</p>
+          <h1>Where ambition<br />meets its <span>next move.</span></h1>
+          <p className="hero-description">Your intelligent space to discover the right opportunities, make standout applications, and build exceptional teams.</p>
           <div className="hero-actions"><Link className="primary-button" to="/register">Get started <span aria-hidden="true">→</span></Link></div>
+          <a className="hero-text-link" href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
+          <div className="hero-proof"><div className="proof-avatars"><b>AS</b><b>RK</b><b>MJ</b><b>+</b></div><span>Trusted by people building what&rsquo;s next</span></div>
+        </div>
+        <div className="hero-visual" aria-label="Animated SmartHire AI matching visualization">
+          <div className="visual-orbit orbit-a" /><div className="visual-orbit orbit-b" />
+          <div className="visual-spark spark-one" /><div className="visual-spark spark-two" /><div className="visual-spark spark-three" />
+          <div className="ai-core"><span>AI</span><i /><i /><i /></div>
+          <article className="talent-card talent-profile"><div className="avatar-gradient">AK</div><div><small>TOP MATCH</small><strong>Arjun Kumar</strong><span>Product designer</span></div><b>96%</b></article>
+          <article className="talent-card opportunity-card"><div className="opportunity-logo">N</div><div><small>NEW OPPORTUNITY</small><strong>Northstar Labs</strong><span>Senior Product Designer</span></div><i>+</i></article>
+          <div className="connection-line" />
+          <div className="signal-card"><span className="signal-icon">✦</span><div><small>SMART MATCH</small><strong>Perfect alignment found</strong></div><b>96%</b></div>
         </div>
       </section>
+      <section className="landing-signal-strip" id="how-it-works"><span>INTELLIGENCE THAT MOVES WITH YOU</span><i /><span>DISCOVER</span><i /><span>PREPARE</span><i /><span>CONNECT</span><i /><span>GROW</span></section>
     </main>
   );
 }
