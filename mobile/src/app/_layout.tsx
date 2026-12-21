@@ -1,13 +1,31 @@
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from '@/auth/AuthContext';
-import { SettingsProvider } from '@/settings/SettingsContext';
-import { colors } from '@/constants/theme';
+import { SettingsProvider, useSettings } from '@/settings/SettingsContext';
+import { paletteFor } from '@/settings/palette';
+
+function ThemedStack() {
+  const { darkMode } = useSettings();
+  const palette = paletteFor(darkMode);
+  return (
+    <>
+      <StatusBar style={palette.statusBarStyle} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'fade_from_bottom',
+          contentStyle: { backgroundColor: palette.background },
+        }}
+      />
+    </>
+  );
+}
 
 export default function RootLayout() {
   return (
     <SettingsProvider>
       <AuthProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+        <ThemedStack />
       </AuthProvider>
     </SettingsProvider>
   );

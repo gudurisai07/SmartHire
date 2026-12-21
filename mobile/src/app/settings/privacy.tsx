@@ -4,11 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, Stack } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
-import { apiJson } from '@/lib/api';
+import { apiJson, persistSession } from '@/lib/api';
+import type { AuthSession } from '@/lib/api';
 import { Button, Field, Notice } from '@/components/ui';
 import { useSettings } from '@/settings/SettingsContext';
 import { paletteFor } from '@/settings/palette';
-import { SettingsRow, StaggerIn, Toggle } from '@/settings/components';
+import { SettingsRow, StaggerIn } from '@/settings/components';
 
 /**
  * Privacy & Security screen. Password changes go through the existing
@@ -29,21 +30,32 @@ export default function PrivacyScreen() {
     if (busy) return;
     setError('');
     setSuccess('');
-    if (newPassword.length < 8) {
-      setError('The new password must be at least 8 characters long.');
+    if (!currentPassword) {
+      setError('Enter your current password.');
+      return;
+    }
+    if (newPassword.length < 12) {
+      setError('The new password must be at least 12 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
       setError('The new passwords do not match.');
       return;
     }
+    if (newPassword === currentPassword) {
+      setError('Choose a new password different from your current one.');
+      return;
+    }
     setBusy(true);
     try {
-      await apiJson('/api/account/password', {
-        method: 'PUT',
-        body: JSON.stringify({ currentPassword, newPassword }),
+      const updatedSession = await apiJson<AuthSession>('/api/account/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       });
-      setSuccess('Your password has been updated.');
+      if (updatedSession?.token) {
+        await persistSession(updatedSession);
+      }
+      setSuccess('Your password has been updated. Other devices must sign in again.');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -90,7 +102,7 @@ export default function PrivacyScreen() {
               label="New password"
               secureTextEntry
               autoComplete="new-password"
-              hint="At least 8 characters."
+              hint="At least 12 characters."
               value={newPassword}
               onChangeText={setNewPassword}
             />

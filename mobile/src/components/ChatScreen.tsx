@@ -22,6 +22,8 @@ import { useAuth } from '@/auth/AuthContext';
 import { Button, Notice } from '@/components/ui';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { colors } from '@/constants/theme';
+import { useSettings } from '@/settings/SettingsContext';
+import { paletteFor } from '@/settings/palette';
 
 type ChatRole = 'candidate' | 'recruiter';
 type ChatExchange = {
@@ -61,6 +63,8 @@ const suggestions: Record<ChatRole, string[]> = {
 
 export function ChatScreen({ role }: { role: ChatRole }) {
   const { session } = useAuth();
+  const { darkMode } = useSettings();
+  const palette = paletteFor(darkMode);
   const router = useRouter();
   const [messages, setMessages] = useState<ChatExchange[]>([]);
   const [draft, setDraft] = useState('');
@@ -298,9 +302,9 @@ export function ChatScreen({ role }: { role: ChatRole }) {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.background }]} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         style={styles.container}
       >
@@ -314,8 +318,10 @@ export function ChatScreen({ role }: { role: ChatRole }) {
             <Text style={styles.eyebrow}>SMARTHIRE AI</Text>
             <Text style={styles.title}>{isCandidate ? 'Career assistant' : 'Hiring assistant'}</Text>
             <View style={styles.statusRow}>
-              <View style={styles.statusDot} />
-              <Text style={styles.subtitle}>AI assistant · Ready</Text>
+              <View style={[styles.statusDot, { backgroundColor: historyLoadFailed ? colors.danger : loading ? colors.amber : colors.success }]} />
+              <Text style={styles.subtitle}>
+                {loading ? 'Connecting…' : historyLoadFailed ? 'Connection issue' : 'Connected'}
+              </Text>
             </View>
           </View>
           {!isCandidate ? (
@@ -341,11 +347,11 @@ export function ChatScreen({ role }: { role: ChatRole }) {
         >
           {!messages.length && !loading && !historyLoadFailed ? (
             <View style={styles.welcome}>
-              <View style={styles.spark}><Text style={styles.sparkText}>✦</Text></View>
-              <Text style={styles.welcomeTitle}>
+              <View style={[styles.spark, { backgroundColor: palette.accentSoft, borderColor: palette.line }]}><Text style={[styles.sparkText, { color: palette.accent }]}>✦</Text></View>
+              <Text style={[styles.welcomeTitle, { color: palette.text }]}>
                 {isCandidate ? 'What would you like help with?' : 'How can I support your hiring work?'}
               </Text>
-              <Text style={styles.welcomeCopy}>
+              <Text style={[styles.welcomeCopy, { color: palette.textMuted }]}>
                 {isCandidate
                   ? 'Get practical ideas for your resume, applications, or interview preparation.'
                   : 'Describe one opening, then review and post its AI draft.'}
@@ -356,10 +362,10 @@ export function ChatScreen({ role }: { role: ChatRole }) {
                     accessibilityRole="button"
                     key={suggestion}
                     onPress={() => setDraft(suggestion)}
-                    style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.suggestion, { backgroundColor: palette.surface, borderColor: palette.line }, pressed && styles.pressed]}
                   >
-                    <Text style={styles.suggestionText}>{suggestion}</Text>
-                    <BootstrapIcon name="arrow-right" size={14} color={colors.blue} />
+                    <Text style={[styles.suggestionText, { color: palette.text }]}>{suggestion}</Text>
+                    <BootstrapIcon name="arrow-right" size={14} color={palette.accent} />
                   </Pressable>
                 ))}
               </View>
@@ -367,14 +373,14 @@ export function ChatScreen({ role }: { role: ChatRole }) {
           ) : null}
           {historyLoadFailed ? (
             <View style={styles.loadError}>
-              <Text style={styles.loadErrorTitle}>Conversation unavailable</Text>
-              <Text style={styles.loadErrorCopy}>Check your connection, then retry loading your saved messages.</Text>
+              <Text style={[styles.loadErrorTitle, { color: palette.text }]}>Conversation unavailable</Text>
+              <Text style={[styles.loadErrorCopy, { color: palette.textMuted }]}>Check your connection, then retry loading your saved messages.</Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={retryHistory}
-                style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.retryButton, { backgroundColor: palette.surface, borderColor: palette.line }, pressed && styles.pressed]}
               >
-                <Text style={styles.retryButtonText}>Try again</Text>
+                <Text style={[styles.retryButtonText, { color: palette.accent }]}>Try again</Text>
               </Pressable>
             </View>
           ) : null}
@@ -386,25 +392,25 @@ export function ChatScreen({ role }: { role: ChatRole }) {
           ) : null}
           {messages.map((exchange) => (
             <View key={exchange.id} style={styles.exchange}>
-              <View style={styles.userBubble}>
-                <Text style={styles.userMessageLabel}>YOU</Text>
-                <Text style={styles.userText}>{exchange.userMessage}</Text>
+              <View style={[styles.userBubble, { backgroundColor: palette.accentSoft, borderColor: palette.line }]}>
+                <Text style={[styles.userMessageLabel, { color: palette.accent }]}>YOU</Text>
+                <Text style={[styles.userText, { color: palette.text }]}>{exchange.userMessage}</Text>
                 {exchange.attachments?.length ? (
                   <View style={styles.messageAttachments}>
                     {exchange.attachments.map((name) => (
-                      <View key={name} style={styles.attachmentChip}>
-                        <BootstrapIcon name={/\.(jpe?g|png|webp)$/i.test(name) ? 'image' : 'file-earmark'} size={13} color={colors.blue} />
-                        <Text numberOfLines={1} style={styles.attachmentName}>{name}</Text>
+                      <View key={name} style={[styles.attachmentChip, { backgroundColor: palette.surface, borderColor: palette.line }]}>
+                        <BootstrapIcon name={/\.(jpe?g|png|webp)$/i.test(name) ? 'image' : 'file-earmark'} size={13} color={palette.accent} />
+                        <Text numberOfLines={1} style={[styles.attachmentName, { color: palette.text }]}>{name}</Text>
                       </View>
                     ))}
                   </View>
                 ) : null}
               </View>
               <View style={styles.assistantRow}>
-                <View style={styles.assistantMark}><Text style={styles.assistantMarkText}>S</Text></View>
-                <View style={styles.assistantBubble}>
-                  <Text style={styles.assistantMessageLabel}>SMARTHIRE AI</Text>
-                  <Text style={styles.assistantText}>{exchange.assistantMessage}</Text>
+                <View style={[styles.assistantMark, { backgroundColor: darkMode ? '#6d62f5' : colors.green }]}><Text style={styles.assistantMarkText}>S</Text></View>
+                <View style={[styles.assistantBubble, { backgroundColor: palette.surface, borderColor: palette.line }]}>
+                  <Text style={[styles.assistantMessageLabel, { color: palette.accent }]}>SMARTHIRE AI</Text>
+                  <Text selectable style={[styles.assistantText, { color: palette.text }]}>{exchange.assistantMessage}</Text>
                 </View>
               </View>
             </View>
@@ -464,12 +470,12 @@ export function ChatScreen({ role }: { role: ChatRole }) {
             </View>
           ) : null}
         </ScrollView>
-        <View style={styles.composerWrap}>
-          <View style={styles.disclaimer}>
-            <Text style={styles.disclaimerText}>
-              AI can make mistakes. Don’t share passwords or sensitive personal information.
-            </Text>
-          </View>
+          <View style={styles.composerWrap}>
+            <View style={styles.disclaimer}>
+              <Text style={[styles.disclaimerText, { color: palette.textMuted }]}>
+                AI can make mistakes. Don’t share passwords or sensitive personal information.
+              </Text>
+            </View>
           {attachments.length ? (
             <View style={styles.selectedAttachments}>
               {attachments.map((attachment, index) => (
@@ -488,7 +494,7 @@ export function ChatScreen({ role }: { role: ChatRole }) {
               ))}
             </View>
           ) : null}
-          <View style={styles.composer}>
+          <View style={[styles.composer, { backgroundColor: palette.surface, borderColor: palette.line }]}>
             <View style={styles.attachmentActions}>
               <Pressable
                 accessibilityLabel="Attach an image"
@@ -498,7 +504,7 @@ export function ChatScreen({ role }: { role: ChatRole }) {
                 onPress={() => void pickImages()}
                 style={({ pressed }) => [styles.attachmentButton, pressed && styles.pressed]}
               >
-                <BootstrapIcon name="image" size={17} color={colors.blue} />
+                <BootstrapIcon name="image" size={17} color={palette.accent} />
               </Pressable>
               <Pressable
                 accessibilityLabel="Attach a document"
@@ -508,7 +514,7 @@ export function ChatScreen({ role }: { role: ChatRole }) {
                 onPress={() => void pickDocuments()}
                 style={({ pressed }) => [styles.attachmentButton, pressed && styles.pressed]}
               >
-                <BootstrapIcon name="paperclip" size={17} color={colors.blue} />
+                <BootstrapIcon name="paperclip" size={17} color={palette.accent} />
               </Pressable>
             </View>
             <TextInput
@@ -519,9 +525,9 @@ export function ChatScreen({ role }: { role: ChatRole }) {
               onChangeText={setDraft}
               onSubmitEditing={() => void sendMessage()}
               placeholder={isCandidate ? 'Ask about your next career step…' : 'Ask about your hiring workflow…'}
-              placeholderTextColor={colors.muted}
+              placeholderTextColor={palette.textMuted}
               returnKeyType="send"
-              style={styles.input}
+              style={[styles.input, { color: palette.text }]}
               value={draft}
             />
             <Pressable

@@ -8,14 +8,47 @@ export const API_URL = (import.meta.env.VITE_API_URL || defaultApiUrl)
   .replaceAll('\\', '')
   .replace(/\/$/, '');
 
-function apiRequestUrl(path) {
+function usesSameOriginProxy(path) {
   // The refresh token is an HttpOnly cookie. Route only authentication calls
   // through Vercel so that cookie remains first-party to the frontend. All
   // other requests can go straight to Render with the access token, avoiding
   // an extra proxy hop (and Vercel request limits for uploads/media).
-  const usesSameOriginProxy = import.meta.env.DEV
+  return import.meta.env.DEV
     || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password' || path === '/api/health'));
-  return `${usesSameOriginProxy ? '' : API_URL}${path}`;
+}
+
+function apiRequestUrl(path) {
+  return `${usesSameOriginProxy(path) ? '' : API_URL}${path}`;
+}
+
+export async function checkBackendHealth(timeoutMs = 15000) {
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(apiRequestUrl('/api/health'), {
+      method: 'GET',
+      credentials: 'include',
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      let detail = `Health check failed (${response.status})`;
+      try {
+        const body = await response.json();
+        detail = body.error || body.message || detail;
+      } catch {}
+      return { ok: false, latencyMs: Date.now() - startedAt, error: detail };
+    }
+    const data = await response.json().catch(() => ({ status: 'UP' }));
+    return { ok: data?.status === 'UP', latencyMs: Date.now() - startedAt, data };
+  } catch (error) {
+    const reason = error?.name === 'AbortError'
+      ? `Backend health check timed out after ${Math.round(timeoutMs / 1000)}s.`
+      : `Backend at ${API_URL} is currently unreachable.`;
+    return { ok: false, latencyMs: Date.now() - startedAt, error: reason };
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 }
 
 let refreshInFlight = null;
@@ -55,11 +88,11 @@ async function fetchWithNetworkRetry(path, options, token) {
       throw new Error(`The request timed out while waiting for the backend at ${API_URL}. Render may be waking the server after inactivity; wait a minute and try again. If it keeps happening, check the backend logs and database connection.`);
     }
     if (error instanceof TypeError) {
-      if (import.meta.env.DEV || isVercelApp) {
+      if (usesSameOriginProxy(path)) {
         const proxyName = isVercelApp ? 'Vercel API rewrite' : 'Vite development proxy';
-        throw new Error(`Cannot reach the backend through the ${proxyName}. Check the backend service and proxy configuration.`);
+        throw new Error(`Cannot reach the backend through the ${proxyName} (${path} → ${API_URL}). Verify the backend service is running and the proxy destination matches.`);
       }
-      throw new Error(`Cannot reach the backend at ${API_URL} from ${window.location.origin}. Check that it is running and this exact origin is allowed in CORS_ALLOWED_ORIGINS.`);
+      throw new Error(`Cannot reach the backend at ${API_URL} from ${window.location.origin} for ${path}. Check that the backend service is awake and that ${window.location.origin} is allowed in CORS_ALLOWED_ORIGINS.`);
     }
     throw error;
   }

@@ -1,59 +1,87 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import Svg, { Circle } from 'react-native-svg';
 import { useAuth } from '@/auth/AuthContext';
-import { useSettings } from '@/settings/SettingsContext';
-import { paletteFor } from '@/settings/palette';
-import { colors } from '@/constants/theme';
+import { AuroraWaveBackground } from '@/components/AuroraWaveBackground';
 
-const INTRO_MIN_MS = 1700;
+const INTRO_MIN_MS = 1800;
 
 export default function IndexRoute() {
   const { session, loading } = useAuth();
-  const settings = useSettings();
-  const palette = paletteFor(settings.darkMode);
+  const mountedAt = useRef<number | null>(null);
+  const handledRef = useRef(false);
 
-  // Phase: 'splash' → 'success' → redirect. Initialization = auth session restore.
   const [phase, setPhase] = useState<'splash' | 'success'>('splash');
   const [readyToRoute, setReadyToRoute] = useState(false);
 
-  // Brand entrance
-  const [logoScale] = useState(() => new Animated.Value(0.72));
+  const [logoScale] = useState(() => new Animated.Value(0.68));
   const [logoOpacity] = useState(() => new Animated.Value(0));
-
-  // Rotating loading ring (real spinner, stops once initialization finishes)
+  const [textOpacity] = useState(() => new Animated.Value(0));
+  const [textTranslate] = useState(() => new Animated.Value(12));
   const [ringRotation] = useState(() => new Animated.Value(0));
-
-  // Ambient glow pulse behind the logo
   const [glowPulse] = useState(() => new Animated.Value(0));
-
-  // Success transition
   const [successOpacity] = useState(() => new Animated.Value(0));
-  const [checkScale] = useState(() => new Animated.Value(0.5));
+  const [checkScale] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
-    const entrance = Animated.parallel([
-      Animated.spring(logoScale, {
-        toValue: 1,
-        damping: 11,
-        stiffness: 150,
-        mass: 0.7,
-        useNativeDriver: true,
-      }),
-      Animated.timing(logoOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
+    mountedAt.current = Date.now();
+    const entrance = Animated.sequence([
+      Animated.parallel([
+        Animated.spring(logoScale, {
+          toValue: 1,
+          damping: 12,
+          stiffness: 150,
+          mass: 0.72,
+          useNativeDriver: true,
+        }),
+        Animated.timing(logoOpacity, {
+          toValue: 1,
+          duration: 500,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(textOpacity, {
+          toValue: 1,
+          duration: 380,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(textTranslate, {
+          toValue: 0,
+          duration: 380,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
     ]);
+
     const ring = Animated.loop(
       Animated.timing(ringRotation, {
         toValue: 1,
-        duration: 1100,
+        duration: 1050,
         easing: Easing.linear,
         useNativeDriver: true,
       })
     );
+
     const glow = Animated.loop(
       Animated.sequence([
-        Animated.timing(glowPulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(glowPulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(glowPulse, {
+          toValue: 1,
+          duration: 1000,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowPulse, {
+          toValue: 0,
+          duration: 1000,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
       ])
     );
 
@@ -65,87 +93,114 @@ export default function IndexRoute() {
       ring.stop();
       glow.stop();
     };
-  }, [logoOpacity, logoScale, ringRotation, glowPulse]);
+  }, [logoOpacity, logoScale, textOpacity, textTranslate, ringRotation, glowPulse]);
 
-  // Initialization finished (session restored or confirmed absent) → success animation.
   useEffect(() => {
-    if (loading) return;
-    const elapsed = Date.now();
-    const remaining = Math.max(0, INTRO_MIN_MS - (elapsed % INTRO_MIN_MS));
+    if (loading || handledRef.current) return undefined;
+    handledRef.current = true;
+    const elapsed = mountedAt.current == null ? 0 : Date.now() - mountedAt.current;
+    const remaining = Math.max(0, INTRO_MIN_MS - elapsed);
+    let routeTimer: ReturnType<typeof setTimeout> | undefined;
+
     const timer = setTimeout(() => {
       setPhase('success');
       Animated.parallel([
-        Animated.timing(successOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.spring(checkScale, { toValue: 1, damping: 12, stiffness: 180, useNativeDriver: true }),
+        Animated.timing(successOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
+        Animated.spring(checkScale, { toValue: 1, damping: 11, stiffness: 185, useNativeDriver: true }),
       ]).start(() => {
-        // Brief hold so the success mark is visible, then route.
-        setTimeout(() => setReadyToRoute(true), 550);
+        routeTimer = setTimeout(() => setReadyToRoute(true), 520);
       });
     }, remaining);
-    return () => clearTimeout(timer);
-    // Only run once loading resolves.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
+
+    return () => {
+      clearTimeout(timer);
+      if (routeTimer) clearTimeout(routeTimer);
+    };
+  }, [loading, successOpacity, checkScale]);
 
   if (readyToRoute) {
-    if (!session) return <Redirect href="/register" />;
+    if (!session) return <Redirect href="/welcome" />;
     if (session.role === 'RECRUITER') return <Redirect href="/(recruiter)" />;
     if (session.role === 'ADMIN') return <Redirect href="/admin" />;
     return <Redirect href="/(candidate)" />;
   }
 
-  const glowScale = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.25] });
-  const glowOpacity = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.6] });
+  const spin = ringRotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const glowScale = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.24] });
+  const glowOpacity = glowPulse.interpolate({ inputRange: [0, 1], outputRange: [0.28, 0.65] });
 
-  if (phase === 'success') {
-    return (
-      <View style={[styles.splash, { backgroundColor: palette.background }]}>
-        <View pointerEvents="none" style={styles.glowTop} />
-        <View pointerEvents="none" style={styles.glowBottom} />
+  return (
+    <View style={styles.splash}>
+      <StatusBar style="light" />
+      <AuroraWaveBackground active={!readyToRoute} />
+
+      {phase === 'success' ? (
         <Animated.View
           accessibilityLabel="SmartHire is ready"
           style={[styles.successGroup, { opacity: successOpacity }]}
         >
-          <Animated.View style={[styles.successMark, { backgroundColor: palette.success, transform: [{ scale: checkScale }] }]}>
+          <Animated.View style={[styles.successMark, { transform: [{ scale: checkScale }] }]}>
             <Text style={styles.successCheck}>✓</Text>
           </Animated.View>
-          <Text style={[styles.brandName, { color: palette.text }]}>SmartHire</Text>
-          <Text style={[styles.tagline, { color: palette.textMuted }]}>You are all set</Text>
+          <Text style={styles.brandName}>SmartHire</Text>
+          <Text style={styles.tagline}>Workspace ready</Text>
         </Animated.View>
-      </View>
-    );
-  }
+      ) : (
+        <>
+          <View style={styles.brandGroup}>
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.glowHalo, { opacity: glowOpacity, transform: [{ scale: glowScale }] }]}
+            />
+            <Animated.View
+              style={[styles.logoFrame, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}
+            >
+              <Image
+                accessibilityLabel="SmartHire logo"
+                source={require('../../assets/images/icon.png')}
+                style={styles.logo}
+              />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.copyWrap,
+                { opacity: textOpacity, transform: [{ translateY: textTranslate }] },
+              ]}
+            >
+              <Text style={styles.brandName}>SmartHire</Text>
+              <Text style={styles.tagline}>AI Career &amp; Hiring Workspace</Text>
+            </Animated.View>
+          </View>
 
-  return (
-    <View style={[styles.splash, { backgroundColor: palette.background }]}>
-      <View pointerEvents="none" style={styles.glowTop} />
-      <View pointerEvents="none" style={styles.glowBottom} />
-      <View style={styles.brandGroup}>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.glowHalo, { opacity: glowOpacity, transform: [{ scale: glowScale }] }]}
-        />
-        <Animated.View
-          style={[styles.logoFrame, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}
-        >
-          <Image
-            accessibilityLabel="SmartHire logo"
-            source={require('../../assets/images/icon.png')}
-            style={styles.logo}
-          />
-        </Animated.View>
-        <Animated.Text style={[styles.brandName, { color: palette.text, opacity: logoOpacity }]}>
-          SmartHire
-        </Animated.Text>
-        <Text style={[styles.tagline, { color: palette.textMuted }]}>Your career workspace</Text>
-      </View>
-
-      {/* Rotating circular loading ring — real spinner tied to initialization */}
-      <View style={styles.ringTrack}>
-        <Animated.View style={[styles.ringSpinner, { transform: [{ rotate: ringRotation }] }]}>
-          <View style={[styles.ringArc, { borderTopColor: palette.accent, borderRightColor: palette.accent }]} />
-        </Animated.View>
-      </View>
+          <View style={styles.loaderArea} accessibilityLabel="Initializing SmartHire">
+            <Animated.View style={{ transform: [{ rotate: spin }] }}>
+              <Svg width={44} height={44} viewBox="0 0 44 44">
+                <Circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  stroke="rgba(166, 157, 255, 0.2)"
+                  strokeWidth="3"
+                  fill="none"
+                />
+                <Circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  stroke="#4de2f7"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray="44 74"
+                  fill="none"
+                />
+              </Svg>
+            </Animated.View>
+            <Text style={styles.loaderLabel}>
+              {loading ? 'Restoring your session…' : 'Preparing workspace…'}
+            </Text>
+          </View>
+        </>
+      )}
     </View>
   );
 }
@@ -155,86 +210,71 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#050816',
     overflow: 'hidden',
   },
-  glowTop: {
-    position: 'absolute',
-    top: -150,
-    right: -100,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: 'rgba(78, 85, 232, 0.18)',
-  },
-  glowBottom: {
-    position: 'absolute',
-    bottom: -180,
-    left: -120,
-    width: 370,
-    height: 370,
-    borderRadius: 185,
-    backgroundColor: 'rgba(139, 146, 255, 0.12)',
-  },
-  brandGroup: { alignItems: 'center', justifyContent: 'center', gap: 9 },
+  brandGroup: { alignItems: 'center', justifyContent: 'center' },
   glowHalo: {
     position: 'absolute',
-    top: -44,
-    width: 176,
-    height: 176,
-    borderRadius: 88,
-    backgroundColor: 'rgba(110, 118, 255, 0.35)',
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(124, 109, 255, 0.42)',
   },
   logoFrame: {
-    width: 88,
-    height: 88,
-    marginBottom: 8,
+    width: 96,
+    height: 96,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(198, 202, 255, 0.4)',
-    borderRadius: 27,
-    backgroundColor: colors.midnight,
-    shadowColor: '#8b92ff',
-    shadowOpacity: 0.45,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+    borderWidth: 1.5,
+    borderColor: 'rgba(204, 200, 255, 0.52)',
+    borderRadius: 28,
+    backgroundColor: '#0c1230',
+    shadowColor: '#8b80ff',
+    shadowOpacity: 0.7,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
   },
   logo: { width: '100%', height: '100%' },
+  copyWrap: { alignItems: 'center', marginTop: 18, gap: 5 },
   brandName: {
-    fontSize: 29,
+    color: '#f7f8ff',
+    fontSize: 32,
     fontWeight: '900',
-    letterSpacing: -0.8,
+    letterSpacing: -0.9,
   },
-  tagline: { fontSize: 14, fontWeight: '600' },
-  ringTrack: {
+  tagline: {
+    color: '#aeb8df',
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  loaderArea: {
     position: 'absolute',
-    bottom: 56,
-    width: 34,
-    height: 34,
+    bottom: 64,
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 12,
   },
-  ringSpinner: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  ringArc: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 3,
-    borderColor: 'transparent',
+  loaderLabel: {
+    color: '#9aa6d1',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   successGroup: { alignItems: 'center', gap: 10 },
   successMark: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#22c58b',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
-    shadowColor: '#168c67',
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
+    shadowColor: '#22c58b',
+    shadowOpacity: 0.55,
+    shadowRadius: 22,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    elevation: 10,
   },
-  successCheck: { color: '#ffffff', fontSize: 30, fontWeight: '900' },
+  successCheck: { color: '#ffffff', fontSize: 32, fontWeight: '900' },
 });

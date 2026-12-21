@@ -3,12 +3,15 @@ import { Link, router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, Pressable, Text, View, StyleSheet } from 'react-native';
 import { Button, Card, Field, Notice, Screen } from '@/components/ui';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
-import { colors } from '@/constants/theme';
+import { useSettings } from '@/settings/SettingsContext';
+import { paletteFor } from '@/settings/palette';
 import { useAuth } from '@/auth/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const { darkMode } = useSettings();
+  const palette = paletteFor(darkMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -42,9 +45,20 @@ export default function LoginScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
-        <View style={styles.brandMark}><Text style={styles.brandLetter}>S</Text></View>
-        <Text style={styles.heading}>Sign in</Text>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to welcome"
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/welcome')}
+          style={[styles.backBtn, { borderColor: palette.line, backgroundColor: palette.surface }]}
+        >
+          <BootstrapIcon name="arrow-left" size={18} color={palette.text} />
+        </Pressable>
+        <View style={[styles.brandMark, { backgroundColor: darkMode ? '#6d62f5' : '#11162c' }]}>
+          <Text style={styles.brandLetter}>S</Text>
+        </View>
+        <Text style={[styles.heading, { color: palette.text }]}>Sign in</Text>
+        <Text style={[styles.subheading, { color: palette.textMuted }]}>Welcome back to your SmartHire workspace.</Text>
         <Card>
           {error ? <Notice message={error} /> : null}
           {wakeError ? <Notice message={`SmartHire server is not ready yet: ${wakeError}`} tone="warning" /> : null}
@@ -69,11 +83,11 @@ export default function LoginScreen() {
           />
           <Button title="Sign in" icon="arrow-right" onPress={submit} loading={busy} />
           <View style={styles.switchRow}>
-            <Text style={styles.switchText}>New to SmartHire? </Text>
+            <Text style={[styles.switchText, { color: palette.textMuted }]}>New to SmartHire? </Text>
             <Link href="/register" asChild>
               <Pressable style={styles.link}>
-                <BootstrapIcon name="person" size={14} color={colors.green} />
-                <Text style={styles.linkText}>Create account</Text>
+                <BootstrapIcon name="person" size={14} color={palette.accent} />
+                <Text style={[styles.linkText, { color: palette.accent }]}>Create account</Text>
               </Pressable>
             </Link>
           </View>
@@ -84,12 +98,14 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', gap: 13 },
-  brandMark: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.midnight },
-  brandLetter: { color: colors.lime, fontSize: 28, fontWeight: '900' },
-  heading: { marginBottom: 8, color: colors.midnight, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
-  switchRow: { flexDirection: 'row', justifyContent: 'center', paddingTop: 2 },
-  switchText: { color: colors.muted, fontSize: 13 },
+  container: { flex: 1, justifyContent: 'center', gap: 12 },
+  backBtn: { width: 42, height: 42, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  brandMark: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 17 },
+  brandLetter: { color: '#ffffff', fontSize: 28, fontWeight: '900' },
+  heading: { fontSize: 34, fontWeight: '900', letterSpacing: -1 },
+  subheading: { fontSize: 14, marginBottom: 6 },
+  switchRow: { flexDirection: 'row', justifyContent: 'center', paddingTop: 4 },
+  switchText: { fontSize: 13 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  linkText: { color: colors.green, fontSize: 13, fontWeight: '800' },
+  linkText: { fontSize: 13, fontWeight: '800' },
 });

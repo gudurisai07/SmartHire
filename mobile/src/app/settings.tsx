@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import Constants from 'expo-constants';
 import { useAuth } from '@/auth/AuthContext';
+import { apiJson } from '@/lib/api';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { Button, LoadingState } from '@/components/ui';
@@ -13,10 +15,10 @@ import type { LanguageOption } from '@/settings/SettingsContext';
 
 const languages: LanguageOption[] = ['English', 'हिन्दी', 'తెలుగు'];
 
-const notificationRows: Array<{
+const notificationRows: {
   key: 'jobAlerts' | 'applicationUpdates' | 'interviewReminders' | 'recruiterMessages' | 'general';
   title: string;
-}> = [
+}[] = [
   { key: 'jobAlerts', title: 'Job alerts' },
   { key: 'applicationUpdates', title: 'Application updates' },
   { key: 'interviewReminders', title: 'Interview reminders' },
@@ -32,10 +34,27 @@ export default function SettingsScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [photoPath, setPhotoPath] = useState<string | null>(null);
+  const version = Constants.expoConfig?.version ?? '1.0.0';
+
+  const isRecruiter = session?.role === 'RECRUITER';
+  const profileEndpoint = isRecruiter ? '/api/recruiters/profile' : '/api/candidates/profile';
+  const photoEndpoint = isRecruiter ? '/api/recruiters/photo' : '/api/candidates/photo';
+
+  useFocusEffect(useCallback(() => {
+    if (!session || session.role === 'ADMIN') return undefined;
+    let active = true;
+    apiJson<{ photoPath?: string | null }>(profileEndpoint)
+      .then((profile) => {
+        if (active) setPhotoPath(profile?.photoPath ?? null);
+      })
+      .catch(() => {
+        if (active) setPhotoPath(null);
+      });
+    return () => { active = false; };
+  }, [profileEndpoint, session]));
 
   if (!session) return <LoadingState />;
-
-  const isRecruiter = session.role === 'RECRUITER';
 
   function showToast(message: string) {
     setToast(message);
@@ -46,7 +65,7 @@ export default function SettingsScreen() {
     setSigningOut(true);
     try {
       await logout();
-      router.replace('/login');
+      router.replace('/welcome');
     } finally {
       setSigningOut(false);
       setLogoutOpen(false);
@@ -72,7 +91,7 @@ export default function SettingsScreen() {
 
         <StaggerIn index={0} palette={palette}>
           <View style={[styles.profileCard, { backgroundColor: palette.surface, borderColor: palette.line }]}>
-            <ProfileAvatar name={session.name} photoPath={null} photoEndpoint="/api/profile/photo" size={62} />
+            <ProfileAvatar name={session.name} photoPath={photoPath} photoEndpoint={photoEndpoint} size={62} />
             <View style={styles.profileMeta}>
               <Text style={[styles.profileName, { color: palette.text }]} numberOfLines={1}>{session.name}</Text>
               <Text style={[styles.profileEmail, { color: palette.textMuted }]} numberOfLines={1}>{session.email}</Text>
@@ -190,7 +209,7 @@ export default function SettingsScreen() {
           </View>
         </StaggerIn>
 
-        <Text style={[styles.versionHint, { color: palette.textMuted }]}>SmartHire · v1.0.0</Text>
+        <Text style={[styles.versionHint, { color: palette.textMuted }]}>SmartHire · v{version}</Text>
       </ScrollView>
 
       {toast ? (

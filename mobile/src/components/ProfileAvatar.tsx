@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { apiFetch, responseErrorMessage } from '@/lib/api';
-import { colors } from '@/constants/theme';
+import { useSettings } from '@/settings/SettingsContext';
+import { paletteFor } from '@/settings/palette';
 
 type ProfileAvatarProps = {
   photoPath: string | null | undefined;
@@ -61,9 +62,22 @@ export function ProfileAvatar({
     return () => { active = false; };
   }, [onLoadError, photoEndpoint, photoPath]);
 
+  const { darkMode } = useSettings();
+  const palette = paletteFor(darkMode);
   const initial = name.trim().charAt(0).toUpperCase() || 'S';
   const avatar = (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderColor: palette.line,
+          backgroundColor: palette.accentSoft,
+        },
+      ]}
+    >
       {photoUri ? (
         <Image
           accessibilityLabel={`${name || 'User'} profile photo`}
@@ -76,7 +90,7 @@ export function ProfileAvatar({
           style={styles.image}
         />
       ) : (
-        <Text style={[styles.initial, { fontSize: size * 0.38 }]}>{initial}</Text>
+        <Text style={[styles.initial, { fontSize: size * 0.38, color: palette.accent }]}>{initial}</Text>
       )}
     </View>
   );
@@ -100,10 +114,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.limeSoft,
   },
   image: { width: '100%', height: '100%' },
-  initial: { color: colors.green, fontWeight: '900' },
+  initial: { fontWeight: '900' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
 });

@@ -72,6 +72,7 @@ export default function RecruiterHome() {
             photoPath={photoPath}
             size={40}
           />
+          <Button compact variant="text" title="Settings" icon="gear" onPress={() => router.push('/settings')} />
           <Button compact variant="text" title="Sign out" icon="box-arrow-right" onPress={() => void logout()} />
         </View>
       )}

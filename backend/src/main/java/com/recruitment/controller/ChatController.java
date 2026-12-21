@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -99,6 +100,14 @@ public class ChatController {
         return sendCandidateMessage(message, files, authentication);
     }
 
+    @DeleteMapping("/candidate/messages")
+    @PreAuthorize("hasRole('CANDIDATE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void clearCandidateHistory(Authentication authentication) {
+        candidateMessages.deleteByUser(currentUser(authentication));
+    }
+
     private MessageResponse sendCandidateMessage(String rawMessage, List<MultipartFile> files,
                                                  Authentication authentication) {
         List<ChatAttachment> attachments = prepareAttachments(files);
@@ -152,6 +161,14 @@ public class ChatController {
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             Authentication authentication) throws IOException {
         return sendRecruiterMessage(message, files, authentication);
+    }
+
+    @DeleteMapping("/recruiter/messages")
+    @PreAuthorize("hasRole('RECRUITER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void clearRecruiterHistory(Authentication authentication) {
+        recruiterMessages.deleteByUser(currentUser(authentication));
     }
 
     @PostMapping("/recruiter/job-draft")

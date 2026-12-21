@@ -6,6 +6,8 @@ import { createResumeDocx, formatLatexSource, parseLatexResume, printResumePdf }
 import ChatDesk from './ChatDesk';
 import PhoneField from './PhoneField';
 import { isPhoneNumberValid, normalizePhoneNumber } from './phoneNumbers';
+import SnowGlobeCanvas from './SnowGlobeCanvas';
+import { CommandPalette, ConnectionBadge, RadialContextDial, ToastIsland } from './SmartUI';
 
 const GRADUATION_YEAR_OPTIONS = Array.from(
   { length: 81 },
@@ -78,31 +80,165 @@ function Landing() {
     <main className="landing landing-ai">
       <div className="ai-aurora" aria-hidden="true"><i /><i /><i /></div>
       <div className="ai-grid" aria-hidden="true" />
-      <nav className="landing-nav">
+      <nav className="landing-nav" aria-label="Primary navigation">
         <Link className="landing-brand" to="/"><span className="brand-symbol">S</span><span>SmartHire<small>AI WORKSPACE</small></span></Link>
-        <div className="landing-nav-links"><Link to="/">Home</Link><a href="#how-it-works">How it works</a></div>
-        <div className="nav-actions"><Link className="nav-login" to="/login">Sign in</Link><Link className="nav-register" to="/register">Get started</Link></div>
+        <div className="landing-nav-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#candidates">Candidates</a>
+          <a href="#recruiters">Recruiters</a>
+          <a href="#capabilities">AI Tools</a>
+        </div>
+        <div className="nav-actions">
+          <Link className="nav-login" to="/login">Sign in</Link>
+          <Link className="nav-register primary-button compact-button" to="/register">Get started</Link>
+        </div>
       </nav>
+
       <section className="landing-hero">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="live-dot" />AI-POWERED CAREER INTELLIGENCE</p>
+          <p className="eyebrow"><span className="live-dot" />AI-POWERED RECRUITMENT INTELLIGENCE</p>
           <h1>Where ambition<br />meets its <span>next move.</span></h1>
-          <p className="hero-description">Your intelligent space to discover the right opportunities, make standout applications, and build exceptional teams.</p>
-          <div className="hero-actions"><Link className="primary-button" to="/register">Get started <span aria-hidden="true">→</span></Link></div>
-          <a className="hero-text-link" href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
-          <div className="hero-proof"><div className="proof-avatars"><b>AS</b><b>RK</b><b>MJ</b><b>+</b></div><span>Trusted by people building what&rsquo;s next</span></div>
+          <p className="hero-description">
+            SmartHire brings candidates and hiring teams together inside one intelligent workspace for resume analysis,
+            transparent job matching, mock interviews, and streamlined hiring workflows.
+          </p>
+          <div className="hero-cta-row">
+            <Link className="primary-button" to="/register?role=CANDIDATE">
+              <i className="bi bi-person-badge" aria-hidden="true" /> I&rsquo;m a Candidate
+            </Link>
+            <Link className="secondary-button" to="/register?role=RECRUITER">
+              <i className="bi bi-building" aria-hidden="true" /> I&rsquo;m a Recruiter
+            </Link>
+          </div>
+          <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+            <ConnectionBadge />
+            <a className="hero-text-link" style={{ marginLeft: 4 }} href="#how-it-works">Explore platform <span aria-hidden="true">&#8599;</span></a>
+          </div>
         </div>
-        <div className="hero-visual" aria-label="Animated SmartHire AI matching visualization">
-          <div className="visual-orbit orbit-a" /><div className="visual-orbit orbit-b" />
-          <div className="visual-spark spark-one" /><div className="visual-spark spark-two" /><div className="visual-spark spark-three" />
-          <div className="ai-core"><span>AI</span><i /><i /><i /></div>
-          <article className="talent-card talent-profile"><div className="avatar-gradient">AK</div><div><small>TOP MATCH</small><strong>Arjun Kumar</strong><span>Product designer</span></div><b>96%</b></article>
-          <article className="talent-card opportunity-card"><div className="opportunity-logo">N</div><div><small>NEW OPPORTUNITY</small><strong>Northstar Labs</strong><span>Senior Product Designer</span></div><i>+</i></article>
-          <div className="connection-line" />
-          <div className="signal-card"><span className="signal-icon">✦</span><div><small>SMART MATCH</small><strong>Perfect alignment found</strong></div><b>96%</b></div>
+
+        <div className="hero-snowglobe-wrap">
+          <div className="snowglobe-stage">
+            <SnowGlobeCanvas />
+          </div>
+          <div className="snowglobe-chip snowglobe-chip-a" aria-hidden="true">
+            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-file-earmark-text" /></span>
+            <div><small>RESUME AI</small><strong>ATS &amp; Skill Insights</strong></div>
+          </div>
+          <div className="snowglobe-chip snowglobe-chip-b" aria-hidden="true">
+            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-stars" /></span>
+            <div><small>JOB MATCH</small><strong>Evidence-Based Alignment</strong></div>
+          </div>
+          <div className="snowglobe-chip snowglobe-chip-c" aria-hidden="true">
+            <span className="sh-icon-tile" style={{ margin: 0, width: 34, height: 34, fontSize: '0.95rem' }}><i className="bi bi-mic" /></span>
+            <div><small>MOCK INTERVIEW</small><strong>Text, Audio &amp; Video</strong></div>
+          </div>
         </div>
       </section>
-      <section className="landing-signal-strip" id="how-it-works"><span>INTELLIGENCE THAT MOVES WITH YOU</span><i /><span>DISCOVER</span><i /><span>PREPARE</span><i /><span>CONNECT</span><i /><span>GROW</span></section>
+
+      <section className="sh-landing-section" id="how-it-works">
+        <div className="sh-section-head">
+          <p className="eyebrow">HOW SMARTHIRE WORKS</p>
+          <h2>One connected flow from resume to offer.</h2>
+          <p>Every step uses your actual profile, uploaded PDF resume, and active company openings so insights stay grounded and actionable.</p>
+        </div>
+        <div className="sh-card-grid-4">
+          {[
+            ['01', 'Build your profile', 'Create a candidate or recruiter account with secure authentication, skills, education history, and project links.'],
+            ['02', 'Upload & analyze', 'Upload a PDF resume to extract structured skills, experience, education details, and ATS readability suggestions.'],
+            ['03', 'Match & prepare', 'Compare your resume against real openings, generate tailored interview questions, and practice mock interviews.'],
+            ['04', 'Screen & schedule', 'Recruiters review ranked applicants, shortlist strong matches, and send structured interview invitations.']
+          ].map(([step, title, copy]) => (
+            <article className="sh-glass-card" key={step}>
+              <span className="sh-step-num">{step}</span>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="sh-landing-section" id="portals">
+        <div className="sh-card-grid-2">
+          <article className="sh-glass-card" id="candidates">
+            <span className="sh-icon-tile"><i className="bi bi-person-workspace" aria-hidden="true" /></span>
+            <p className="eyebrow">CANDIDATE PORTAL</p>
+            <h3>Prepare smarter and apply with confidence.</h3>
+            <p>Everything job seekers need to organize their career profile and stand out for the right roles.</p>
+            <ul className="sh-portal-list">
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> AI resume analysis &amp; editable LaTeX resume builder</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Role-by-role job matching with matching &amp; missing skills</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Text, audio, and video mock interviews with reports</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Private AI career assistant with file attachments</li>
+            </ul>
+            <div style={{ marginTop: 22 }}><Link className="primary-button compact-button" to="/register?role=CANDIDATE">Create candidate account</Link></div>
+          </article>
+
+          <article className="sh-glass-card" id="recruiters">
+            <span className="sh-icon-tile"><i className="bi bi-briefcase" aria-hidden="true" /></span>
+            <p className="eyebrow">RECRUITER PORTAL</p>
+            <h3>Run structured, transparent hiring pipelines.</h3>
+            <p>Publish roles, review applicants efficiently, and draft job listings directly from your AI hiring assistant.</p>
+            <ul className="sh-portal-list">
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Job posting management with live location support</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Advisory AI applicant screening &amp; skill comparison</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Interview scheduling with optional email invitations</li>
+              <li><i className="bi bi-check-circle-fill" aria-hidden="true" /> Turn chat conversations into ready-to-post job drafts</li>
+            </ul>
+            <div style={{ marginTop: 22 }}><Link className="secondary-button compact-button" to="/register?role=RECRUITER">Create recruiter account</Link></div>
+          </article>
+        </div>
+      </section>
+
+      <section className="sh-landing-section" id="capabilities">
+        <div className="sh-section-head">
+          <p className="eyebrow">PLATFORM CAPABILITIES</p>
+          <h2>Built for real recruitment workflows.</h2>
+          <p>Focused tools across web and Android powered by the same secure Spring Boot API, database, and configured AI providers.</p>
+        </div>
+        <div className="sh-card-grid">
+          {[
+            ['bi-cpu', 'Resume Intelligence', 'Review ATS readiness, extract education and experience from uploaded PDFs, and refine drafts without overwriting your original file.'],
+            ['bi-bullseye', 'Advisory Job Matching', 'Side-by-side comparison of matching skills, missing skills, qualifications, and experience gaps against actual job descriptions.'],
+            ['bi-chat-square-text', 'Role-Specific AI Assistants', 'Separate private career and hiring assistants with saved history, document/image attachments, and retry controls.'],
+            ['bi-camera-video', 'Mock Interviews & Reports', 'Practice with generated questions across text, audio, and video modes with speech transcription and content-based feedback.'],
+            ['bi-shield-lock', 'Security & Privacy', 'JWT authentication, rotating refresh sessions, role-based access control, and private file storage for resumes and media.'],
+            ['bi-phone', 'Web & Android Ready', 'Use SmartHire from your desktop browser, mobile web, or the native Expo Android application with synced data.']
+          ].map(([icon, title, copy]) => (
+            <article className="sh-glass-card" key={title}>
+              <span className="sh-icon-tile"><i className={`bi ${icon}`} aria-hidden="true" /></span>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="sh-landing-section">
+        <div className="sh-cta-banner">
+          <p className="eyebrow" style={{ justifyContent: 'center' }}>GET STARTED</p>
+          <h2>Ready to step into SmartHire?</h2>
+          <p>Sign in to your existing workspace or create a new candidate or recruiter account in seconds.</p>
+          <div className="hero-cta-row" style={{ justifyContent: 'center', marginTop: 0 }}>
+            <Link className="primary-button" to="/register">Create free account <span aria-hidden="true">→</span></Link>
+            <Link className="secondary-button" to="/login">Sign in</Link>
+          </div>
+        </div>
+      </section>
+
+      <footer className="sh-footer">
+        <div className="landing-brand" style={{ fontSize: '1rem' }}>
+          <span className="brand-symbol" style={{ width: 30, height: 30, fontSize: '0.85rem', borderRadius: 9 }}>S</span>
+          <span>SmartHire</span>
+        </div>
+        <div className="sh-footer-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#candidates">Candidates</a>
+          <a href="#recruiters">Recruiters</a>
+          <Link to="/login">Sign in</Link>
+          <Link to="/register">Register</Link>
+        </div>
+        <span>AI Recruitment &amp; Talent Management Platform</span>
+      </footer>
     </main>
   );
 }
@@ -197,17 +333,23 @@ function RecruiterProfilePage() {
     <aside className="dashboard-sidebar">
       <strong className="brand">SmartHire</strong>
       <nav>
-        <Link to="/recruiter">Overview</Link>
-        <Link to="/recruiter/jobs">Manage jobs</Link>
-        <Link to="/recruiter/jobs">Post a job</Link>
-        <Link className="active" to="/recruiter/profile">My profile</Link>
-        <Link to="/account/password">Change password</Link>
+        <Link to="/recruiter"><i className="bi bi-speedometer2" aria-hidden="true" /> Overview</Link>
+        <Link to="/recruiter/jobs"><i className="bi bi-briefcase" aria-hidden="true" /> Manage jobs</Link>
+        <Link to="/recruiter/chat"><i className="bi bi-chat-dots" aria-hidden="true" /> AI hiring assistant</Link>
+        <Link className="active" to="/recruiter/profile"><i className="bi bi-building" aria-hidden="true" /> My profile</Link>
+        <Link to="/account/password"><i className="bi bi-shield-lock" aria-hidden="true" /> Change password</Link>
       </nav>
       <div className="sidebar-account"><span>Signed in as</span><strong>{user.name || user.email || 'Recruiter'}</strong><small>Recruiter</small></div>
       <button className="signout-button" onClick={logout}>Sign out</button>
     </aside>
     <section className="dashboard-main recruiter-main">
-      <header><div><p>Recruiter workspace</p><h1>My profile</h1></div><div className={`avatar${photoUrl ? ' has-photo' : ''}`}>{photoUrl ? <img src={photoUrl} alt="Recruiter profile" /> : (user.name?.[0] || 'R')}</div></header>
+      <header>
+        <div><p>Recruiter workspace</p><h1>My profile</h1></div>
+        <div className="dashboard-header-actions">
+          <ConnectionBadge />
+          <div className={`avatar${photoUrl ? ' has-photo' : ''}`}>{photoUrl ? <img src={photoUrl} alt="Recruiter profile" /> : (user.name?.[0] || 'R')}</div>
+        </div>
+      </header>
       {error && <div className="notice error-notice" role="alert">{error}</div>}
       {notice && <div className="notice success-notice" role="status">{notice}</div>}
       <form className="panel job-form" onSubmit={saveProfile}>
@@ -289,14 +431,21 @@ function AuthPage({ mode }) {
     <Link className="auth-brand landing-brand" to="/"><span className="brand-symbol">S</span>SmartHire</Link>
     <section className="auth-shell">
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-form-heading"><h1>{isLogin ? 'Sign in' : 'Create account'}</h1></div>
-        <p className={backendStatus === 'unavailable' ? 'form-error' : 'muted-copy'} role="status">
-          {backendStatus === 'connecting'
-            ? 'Connecting to server…'
-            : backendStatus === 'ready'
-              ? 'Server ready.'
-              : 'Server unavailable. You can still try signing in.'}
-        </p>
+        <div className="auth-form-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <h1>{isLogin ? 'Sign in' : 'Create account'}</h1>
+          <span
+            className={`sh-conn-pill${backendStatus === 'ready' ? ' is-online' : backendStatus === 'unavailable' ? ' is-offline' : ''}`}
+            role="status"
+          >
+            <span className="sh-conn-dot" aria-hidden="true" />
+            {backendStatus === 'connecting' ? 'Checking…' : backendStatus === 'ready' ? 'API online' : 'API offline'}
+          </span>
+        </div>
+        {backendStatus === 'unavailable' && (
+          <p className="notice warning-notice" role="status" style={{ marginTop: 10 }}>
+            Server unavailable right now. You can still try signing in.
+          </p>
+        )}
         {loginNotice && <p className="notice error-notice" role="status">{loginNotice}</p>}
         {!isLogin && <label>Full name<input autoComplete="name" placeholder="Your name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required /></label>}
         {!isLogin && form.role === 'RECRUITER' && <label>Company name<input autoComplete="organization" placeholder="Your company or organization" value={form.companyName} onChange={e=>setForm({...form,companyName:e.target.value})} maxLength="150" required /></label>}
@@ -507,6 +656,18 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCmdOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => setView(initialView), [initialView]);
   useEffect(() => {
@@ -1229,27 +1390,48 @@ function CandidateWorkspace({ initialView = 'overview' }) {
   }
 
   const menu = [
-    ['overview', 'Dashboard'], ['profile', 'My profile'], ['resume', 'Resume & analysis'],
-    ['jobs', 'Find jobs'], ['applications', 'My applications'], ['matching', 'AI job matching'],
-    ['questions', 'Interview preparation'], ['improve', 'Resume improvement'], ['mock', 'Mock interview'],
-    ['chat', 'AI career assistant']
+    ['overview', 'Dashboard', 'bi-speedometer2'],
+    ['profile', 'My profile', 'bi-person'],
+    ['resume', 'Resume & analysis', 'bi-file-earmark-text'],
+    ['jobs', 'Find jobs', 'bi-briefcase'],
+    ['applications', 'My applications', 'bi-send-check'],
+    ['matching', 'AI job matching', 'bi-stars'],
+    ['questions', 'Interview preparation', 'bi-patch-question'],
+    ['improve', 'Resume improvement', 'bi-magic'],
+    ['mock', 'Mock interview', 'bi-mic'],
+    ['chat', 'AI career assistant', 'bi-chat-dots']
+  ];
+  const commandActions = [
+    ...menu.map(([key, label, icon]) => ({ id: key, label, icon, hint: 'Workspace', run: () => { setView(key); setError(''); } })),
+    { id: 'history', label: 'Interview history', icon: 'bi-clock-history', hint: 'History', run: () => void loadInterviewHistory() },
+    { id: 'password', label: 'Change password', icon: 'bi-shield-lock', hint: 'Security', run: () => window.location.assign('/account/password') },
   ];
 
   return (
     <main className="dashboard candidate-layout">
       <aside className="dashboard-sidebar">
-        <strong className="brand">SmartHire</strong>
-        <nav>{menu.map(([key, label]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setError(''); }}>{label}</button>)}
-          <button onClick={loadInterviewHistory}>Interview history</button>
-          <Link to="/account/password">Change password</Link>
+        <strong className="brand"><span className="brand-symbol" style={{ width: 28, height: 28, fontSize: '0.82rem', borderRadius: 9 }}>S</span>SmartHire</strong>
+        <nav>{menu.map(([key, label, icon]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => { setView(key); setError(''); }}><i className={`bi ${icon}`} aria-hidden="true" /> {label}</button>)}
+          <button className={view === 'history' ? 'active' : ''} onClick={loadInterviewHistory}><i className="bi bi-clock-history" aria-hidden="true" /> Interview history</button>
+          <Link to="/account/password"><i className="bi bi-shield-lock" aria-hidden="true" /> Change password</Link>
         </nav>
         <div className="sidebar-account"><span>Signed in as</span><strong>{user.name || user.email || 'Candidate'}</strong><small>Candidate</small></div>
-        <button className="signout-button" onClick={logout}>Sign out</button>
+        <button className="signout-button" onClick={logout}><i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign out</button>
       </aside>
       <section className="dashboard-main candidate-main">
-        <header><div><p>Candidate workspace</p><h1>{menu.find(([key]) => key === view)?.[1] || 'Interview history'}</h1></div><button type="button" className={`avatar profile-avatar-button${profilePhotoUrl ? ' has-photo' : ''}`} aria-label="Open my profile" title="Open my profile" onClick={()=>setView('profile')}>{profilePhotoUrl ? <img src={profilePhotoUrl} alt={`${profile?.name || 'Candidate'} profile`} /> : (profile?.name?.[0] || user.name?.[0] || 'C')}</button></header>
+        <header>
+          <div><p>Candidate workspace</p><h1>{menu.find(([key]) => key === view)?.[1] || 'Interview history'}</h1></div>
+          <div className="dashboard-header-actions">
+            <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
+              <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
+            </button>
+            <ConnectionBadge />
+            <button type="button" className={`avatar profile-avatar-button${profilePhotoUrl ? ' has-photo' : ''}`} aria-label="Open my profile" title="Open my profile" onClick={()=>setView('profile')}>{profilePhotoUrl ? <img src={profilePhotoUrl} alt={`${profile?.name || 'Candidate'} profile`} /> : (profile?.name?.[0] || user.name?.[0] || 'C')}</button>
+          </div>
+        </header>
+        <ToastIsland message={notice} tone="success" onClose={() => setNotice('')} />
         {error && <div className="notice error-notice" role="alert">{error}</div>}
-        {notice && <div className="notice success-notice" role="status">{notice}</div>}
+        {notice && <div className="notice success-notice" role="status" style={{ display: 'none' }}>{notice}</div>}
 
         {view === 'overview' && <>
           <section className="dashboard-welcome">
@@ -1668,6 +1850,19 @@ function CandidateWorkspace({ initialView = 'overview' }) {
           <div className="form-actions"><button className="primary-button compact-button" disabled={busy || (applyMethod==='WITH_RESUME' && !profile?.resumePath)} onClick={submitApplication}>{busy ? 'Submitting…' : applyMethod==='WITH_RESUME' ? 'Apply with resume' : 'Apply manually'}</button><button className="secondary-button compact-button" onClick={()=>setApplyJob(null)}>Cancel</button></div>
         </section>
       </div>}
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} actions={commandActions} />
+      <RadialContextDial actions={[
+        { id: 'chat', label: 'AI Assistant', icon: 'bi-chat-dots', run: () => setView('chat') },
+        { id: 'jobs', label: 'Find Jobs', icon: 'bi-briefcase', run: () => setView('jobs') },
+        { id: 'resume', label: 'Resume AI', icon: 'bi-file-earmark-text', run: () => setView('resume') },
+      ]} />
+      <nav className="sh-notch-dock" aria-label="Mobile quick navigation">
+        <button type="button" className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}><i className="bi bi-house" />Home</button>
+        <button type="button" className={view === 'jobs' ? 'active' : ''} onClick={() => setView('jobs')}><i className="bi bi-briefcase" />Jobs</button>
+        <button type="button" className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><i className="bi bi-chat-dots" />AI</button>
+        <button type="button" className={view === 'applications' ? 'active' : ''} onClick={() => setView('applications')}><i className="bi bi-send-check" />Apps</button>
+        <button type="button" className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}><i className="bi bi-person" />Profile</button>
+      </nav>
     </main>
   );
 }
@@ -1966,6 +2161,36 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
   const [selectedJobIds, setSelectedJobIds] = useState(() => new Set());
   const [deletingJobs, setDeletingJobs] = useState(false);
   const [form, setForm] = useState(emptyJobForm());
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [recruiterPhotoUrl, setRecruiterPhotoUrl] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCmdOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    api('/api/recruiters/profile')
+      .then((profile) => {
+        if (!active || !profile?.photoPath) return null;
+        return authorizedFetch('/api/recruiters/photo').then(photoResponse);
+      })
+      .then((blob) => {
+        if (!blob || !active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setRecruiterPhotoUrl(objectUrl);
+      })
+      .catch(() => {});
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, []);
 
   function emptyJobForm() {
     return { title: '', description: '', requiredSkills: '', qualification: 'Any qualification', experience: '0 years',
@@ -2249,24 +2474,33 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
       })
     : applications;
 
+  const recruiterCommands = [
+    { id: 'overview', label: 'Overview', icon: 'bi-speedometer2', hint: 'Dashboard', run: () => setView('overview') },
+    { id: 'jobs', label: 'Manage jobs', icon: 'bi-briefcase', hint: 'Jobs', run: () => { setView('jobs'); setShowForm(false); } },
+    { id: 'post', label: 'Post a job', icon: 'bi-plus-circle', hint: 'Action', run: () => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); } },
+    { id: 'chat', label: 'AI hiring assistant', icon: 'bi-chat-dots', hint: 'AI', run: () => setView('chat') },
+    { id: 'profile', label: 'Company profile', icon: 'bi-building', hint: 'Profile', run: () => window.location.assign('/recruiter/profile') },
+    { id: 'password', label: 'Change password', icon: 'bi-shield-lock', hint: 'Security', run: () => window.location.assign('/account/password') },
+  ];
+
   return (
     <main className="dashboard recruiter-layout">
       <aside className="dashboard-sidebar">
-        <strong className="brand">SmartHire</strong>
+        <strong className="brand"><span className="brand-symbol" style={{ width: 28, height: 28, fontSize: '0.82rem', borderRadius: 9 }}>S</span>SmartHire</strong>
         <nav>
-          <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}>Overview</button>
-          <button className={view === 'jobs' ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}>Manage jobs</button>
-          <button onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}>Post a job</button>
-          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}>AI hiring assistant</button>
-          <Link to="/recruiter/profile">My profile</Link>
-          <Link to="/account/password">Change password</Link>
+          <button className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}><i className="bi bi-speedometer2" aria-hidden="true" /> Overview</button>
+          <button className={view === 'jobs' && !showForm ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}><i className="bi bi-briefcase" aria-hidden="true" /> Manage jobs</button>
+          <button className={view === 'jobs' && showForm ? 'active' : ''} onClick={() => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); }}><i className="bi bi-plus-circle" aria-hidden="true" /> Post a job</button>
+          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><i className="bi bi-chat-dots" aria-hidden="true" /> AI hiring assistant</button>
+          <Link to="/recruiter/profile"><i className="bi bi-building" aria-hidden="true" /> My profile</Link>
+          <Link to="/account/password"><i className="bi bi-shield-lock" aria-hidden="true" /> Change password</Link>
         </nav>
         <div className="sidebar-account">
           <span>Signed in as</span>
           <strong>{user.name || user.email || 'Recruiter'}</strong>
           <small>Recruiter</small>
         </div>
-        <button className="signout-button" onClick={logout}>Sign out</button>
+        <button className="signout-button" onClick={logout}><i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign out</button>
       </aside>
       <section className="dashboard-main recruiter-main">
         <header>
@@ -2274,8 +2508,17 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
             <p>Recruiter workspace</p>
             <h1>{view === 'applicants' ? `Applicants · ${selectedJob?.title || ''}` : view === 'jobs' ? 'Manage job postings' : view === 'chat' ? 'Hiring assistant' : 'Overview'}</h1>
           </div>
-          <Link to="/recruiter/profile" className="avatar profile-avatar-button recruiter-profile-avatar" aria-label="Open my profile" title="Open my profile">{user.name?.[0] || 'R'}</Link>
+          <div className="dashboard-header-actions">
+            <button type="button" className="sh-cmd-trigger" onClick={() => setCmdOpen(true)} aria-label="Open command palette">
+              <i className="bi bi-search" aria-hidden="true" /> Search <kbd>⌘K</kbd>
+            </button>
+            <ConnectionBadge />
+            <Link to="/recruiter/profile" className={`avatar profile-avatar-button recruiter-profile-avatar${recruiterPhotoUrl ? ' has-photo' : ''}`} aria-label="Open my profile" title="Open my profile">
+              {recruiterPhotoUrl ? <img src={recruiterPhotoUrl} alt={`${user.name || 'Recruiter'} profile`} /> : (user.name?.[0] || 'R')}
+            </Link>
+          </div>
         </header>
+        <ToastIsland message={notice} tone={warning ? 'error' : 'success'} onClose={() => setNotice('')} />
         {error && <div className="notice error-notice" role="alert">{error}</div>}
         {warning && <div className="notice warning-notice" role="status">{warning}</div>}
         {notice && <div className={`notice ${warning ? 'warning-notice' : 'success-notice'}`} role="status">{notice}</div>}
@@ -2309,8 +2552,17 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
               <label>Job location<input value={form.location} onChange={e=>setForm({...form,location:e.target.value})} placeholder="City, state, country or Remote" /></label>
               <div className="location-action-field job-location-action"><span>Live location</span><button type="button" className="secondary-button compact-button" onClick={useCurrentJobLocation} disabled={locationLoading}>{locationLoading ? 'Finding location…' : 'Use my current location'}</button><small>Your browser asks permission before sharing the location.</small></div>
               <label>Employment type<select value={form.employmentType} onChange={e=>setForm({...form,employmentType:e.target.value})}><option>Full time</option><option>Part time</option><option>Contract</option><option>Internship</option><option>Freelance</option></select></label>
-              <label>Experience level<input value={form.experience} onChange={e=>setForm({...form,experience:e.target.value})} placeholder="e.g. 2–4 years" /></label>
-              <label className="experience-option-field">Experience level<select value={form.experience} onChange={e=>setForm({...form,experience:e.target.value})}><option>0 years</option><option>1 year</option><option>2 years</option><option>3 years</option><option>4 to 6 years</option><option>7+ years</option></select></label>
+              <label>Experience level
+                <input list="experience-level-options" value={form.experience} onChange={e=>setForm({...form,experience:e.target.value})} placeholder="e.g. 2–4 years" />
+                <datalist id="experience-level-options">
+                  <option value="0 years" />
+                  <option value="1 year" />
+                  <option value="2 years" />
+                  <option value="3 years" />
+                  <option value="4 to 6 years" />
+                  <option value="7+ years" />
+                </datalist>
+              </label>
               <label>Required skills<input value={form.requiredSkills} onChange={e=>setForm({...form,requiredSkills:e.target.value})} placeholder="Java, Spring Boot, SQL" /></label>
               <label>Qualifications<select value={form.qualification} onChange={e=>setForm({...form,qualification:e.target.value})}><option>Any qualification</option><option>10th / High school</option><option>Diploma</option><option>ITI</option><option>BCA</option><option>B.Sc</option><option>B.Tech / BE</option><option>MCA</option><option>M.Tech / ME</option><option>MBA</option><option>Any bachelor’s degree</option><option>Any master’s degree</option></select></label>
               <label>Salary range<select value={form.salaryRange} onChange={e=>setForm({...form,salaryRange:e.target.value})}><option>Not disclosed</option><option>₹2–3 LPA</option><option>₹3–5 LPA</option><option>₹5–8 LPA</option><option>₹8–12 LPA</option><option>₹12–18 LPA</option><option>₹18+ LPA</option><option>Hourly / negotiable</option></select></label>
@@ -2392,6 +2644,18 @@ function RecruiterWorkspace({ initialView = 'overview' }) {
           <div className="form-actions">{selectedApplicant.resumeAttached && <button className="secondary-button compact-button" onClick={()=>downloadApplicantResume(selectedApplicant)}>Download resume</button>}<button className="primary-button compact-button" onClick={closeApplicantDetails}>Close</button></div>
         </section>
       </div>}
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} actions={recruiterCommands} />
+      <RadialContextDial actions={[
+        { id: 'post', label: 'Post a job', icon: 'bi-plus-circle', run: () => { setShowForm(true); setEditingId(null); setForm(emptyJobForm()); setView('jobs'); } },
+        { id: 'chat', label: 'AI Assistant', icon: 'bi-chat-dots', run: () => setView('chat') },
+        { id: 'jobs', label: 'Manage Jobs', icon: 'bi-briefcase', run: () => setView('jobs') },
+      ]} />
+      <nav className="sh-notch-dock" aria-label="Mobile quick navigation">
+        <button type="button" className={view === 'overview' ? 'active' : ''} onClick={() => setView('overview')}><i className="bi bi-speedometer2" />Home</button>
+        <button type="button" className={view === 'jobs' ? 'active' : ''} onClick={() => { setView('jobs'); setShowForm(false); }}><i className="bi bi-briefcase" />Jobs</button>
+        <button type="button" className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}><i className="bi bi-chat-dots" />AI</button>
+        <Link to="/recruiter/profile"><i className="bi bi-building" />Company</Link>
+      </nav>
     </main>
   );
 }

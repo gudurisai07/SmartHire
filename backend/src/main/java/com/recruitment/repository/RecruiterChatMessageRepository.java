@@ -8,4 +8,5 @@ import java.util.List;
 
 public interface RecruiterChatMessageRepository extends JpaRepository<RecruiterChatMessage, Long> {
     List<RecruiterChatMessage> findTop30ByUserOrderByCreatedAtDesc(User user);
+    void deleteByUser(User user);
 }

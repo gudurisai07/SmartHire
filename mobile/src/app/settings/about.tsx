@@ -41,7 +41,7 @@ export default function AboutScreen() {
 
         <StaggerIn index={1} palette={palette}>
           <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.line }]}>
-            <View style={styles.infoRow}>
+            <View style={[styles.infoRow, { borderTopWidth: 0 }]}>
               <Text style={[styles.infoLabel, { color: palette.textMuted }]}>Version</Text>
               <Text style={[styles.infoValue, { color: palette.text }]}>{version}</Text>
             </View>

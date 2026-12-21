@@ -4,12 +4,16 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, Vie
 import { Button, Card, Field, Notice, Screen } from '@/components/ui';
 import { BootstrapIcon } from '@/components/BootstrapIcon';
 import { colors } from '@/constants/theme';
+import { useSettings } from '@/settings/SettingsContext';
+import { paletteFor } from '@/settings/palette';
 import { useAuth } from '@/auth/AuthContext';
 import { apiFetch } from '@/lib/api';
 import type { UserRole } from '@/lib/api';
 
 export default function RegisterScreen() {
   const { register } = useAuth();
+  const { darkMode } = useSettings();
+  const palette = paletteFor(darkMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,14 +58,22 @@ export default function RegisterScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to welcome"
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/welcome')}
+          style={[styles.backBtn, { borderColor: palette.line, backgroundColor: palette.surface }]}
+        >
+          <BootstrapIcon name="arrow-left" size={18} color={palette.text} />
+        </Pressable>
         <View style={styles.heading}>
           <Image
             accessibilityLabel="SmartHire logo"
             source={require('../../assets/images/icon.png')}
-            style={styles.brandMark}
+            style={[styles.brandMark, { borderColor: palette.line }]}
           />
-          <Text style={styles.title}>Create account</Text>
+          <Text style={[styles.title, { color: palette.text }]}>Create account</Text>
         </View>
         <Card>
           {error ? <Notice message={error} /> : null}
@@ -73,11 +85,14 @@ export default function RegisterScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: role === item }}
                 onPress={() => setRole(item)}
-                style={[styles.roleCard, role === item && styles.roleSelected]}
+                style={[
+                  styles.roleCard,
+                  { borderColor: role === item ? palette.accent : palette.line, backgroundColor: role === item ? palette.accentSoft : palette.surface },
+                ]}
               >
                 <View style={styles.roleTitleRow}>
-                  <BootstrapIcon name={item === 'CANDIDATE' ? 'person' : 'briefcase'} size={17} color={role === item ? colors.green : colors.muted} />
-                  <Text style={styles.roleTitle}>{item === 'CANDIDATE' ? 'Candidate' : 'Recruiter'}</Text>
+                  <BootstrapIcon name={item === 'CANDIDATE' ? 'person' : 'briefcase'} size={17} color={role === item ? palette.accent : palette.textMuted} />
+                  <Text style={[styles.roleTitle, { color: palette.text }]}>{item === 'CANDIDATE' ? 'Candidate' : 'Recruiter'}</Text>
                 </View>
               </Pressable>
             ))}
@@ -118,6 +133,7 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', gap: 15, paddingVertical: 20 },
+  backBtn: { width: 42, height: 42, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   heading: { gap: 5 },
   brandMark: { width: 46, height: 46, marginBottom: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 15 },
   title: { color: colors.midnight, fontSize: 29, fontWeight: '900', letterSpacing: -0.5 },

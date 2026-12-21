@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { apiFetch, apiJson, responseErrorMessage } from '@/lib/api';
 import type { RecruiterProfile } from '@/lib/models';
@@ -101,11 +101,19 @@ export default function RecruiterProfileScreen() {
     setError('');
     setNotice('');
     try {
-      const fileResponse = await fetch(asset.uri);
-      if (!fileResponse.ok) throw new Error('Could not read the selected photo. Please choose it again.');
-      const blob = await fileResponse.blob();
       const form = new FormData();
-      form.append('file', blob.slice(0, blob.size, mimeType), asset.fileName || 'company-photo.jpg');
+      const fileName = asset.fileName || 'company-photo.jpg';
+      if (Platform.OS === 'web') {
+        const fileResponse = await fetch(asset.uri);
+        if (!fileResponse.ok) throw new Error('Could not read the selected photo. Please choose it again.');
+        const blob = await fileResponse.blob();
+        form.append('file', blob.slice(0, blob.size, mimeType), fileName);
+      } else {
+        const nativeForm = form as FormData & {
+          append(field: string, file: { uri: string; name: string; type: string }): void;
+        };
+        nativeForm.append('file', { uri: asset.uri, name: fileName, type: mimeType });
+      }
       const response = await apiFetch('/api/recruiters/photo', { method: 'POST', body: form });
       if (!response.ok) throw new Error(await responseErrorMessage(response));
       setProfile(await response.json() as RecruiterProfile);
