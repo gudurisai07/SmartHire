@@ -14,7 +14,7 @@ function apiRequestUrl(path) {
   // other requests can go straight to Render with the access token, avoiding
   // an extra proxy hop (and Vercel request limits for uploads/media).
   const usesSameOriginProxy = import.meta.env.DEV
-    || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password'));
+    || (isVercelApp && (path.startsWith('/api/auth/') || path === '/api/account/password' || path === '/api/health'));
   return `${usesSameOriginProxy ? '' : API_URL}${path}`;
 }
 

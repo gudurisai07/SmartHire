@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "https://smarthire-yldp.onrender.com/api/health"
+    },
+    {
       "source": "/api/auth/:path*",
       "destination": "https://smarthire-yldp.onrender.com/api/auth/:path*"
     },
