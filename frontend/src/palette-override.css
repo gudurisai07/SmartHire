@@ -653,8 +653,8 @@ html, body {
 #root .auth-brand {
   position: fixed !important;
   top: 22px !important;
-  right: 28px !important;
-  left: auto !important;
+  left: 28px !important;
+  right: auto !important;
   z-index: 30 !important;
   color: var(--sh-text) !important;
   margin: 0 !important;
