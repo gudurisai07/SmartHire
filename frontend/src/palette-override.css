@@ -648,13 +648,16 @@ html, body {
   background: transparent !important;
   color: var(--sh-text) !important;
   gap: 26px !important;
-  padding: 40px 20px !important;
+  padding: 76px 20px 40px !important;
 }
 #root .auth-brand {
+  position: fixed !important;
+  top: 22px !important;
+  right: 28px !important;
+  left: auto !important;
+  z-index: 30 !important;
   color: var(--sh-text) !important;
-  position: relative;
-  z-index: 2;
-  margin-bottom: 4px;
+  margin: 0 !important;
 }
 #root .auth-shell {
   width: min(500px, 100%) !important;
