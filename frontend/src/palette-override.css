@@ -693,6 +693,24 @@ html, body {
   background: rgba(243, 140, 43, 0.16) !important;
 }
 
+/* ---------- Notices Contrast in Light & Dark Modes ---------- */
+:root[data-theme="light"] #root .error-notice,
+:root[data-theme="light"] #root .form-error {
+  background: rgba(180, 40, 70, 0.12) !important;
+  border-color: rgba(180, 40, 70, 0.38) !important;
+  color: #7A1328 !important;
+}
+:root[data-theme="light"] #root .warning-notice {
+  background: rgba(243, 140, 43, 0.16) !important;
+  border-color: rgba(217, 114, 20, 0.42) !important;
+  color: #7C3F05 !important;
+}
+:root[data-theme="light"] #root .success-notice {
+  background: rgba(20, 125, 88, 0.14) !important;
+  border-color: rgba(20, 125, 88, 0.38) !important;
+  color: #0D593E !important;
+}
+
 @media (max-width: 960px) {
   .sh-site-shell { grid-template-columns: 1fr; }
   .sh-site-sidebar {

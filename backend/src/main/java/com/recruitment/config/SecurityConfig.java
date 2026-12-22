@@ -22,6 +22,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) { this.jwtAuthenticationFilter = jwtAuthenticationFilter; }
     @Value("${app.cors.allowed-origins}") private String allowedOrigins;
+    @Value("${app.frontend-url:}") private String frontendUrl;
 
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
@@ -53,10 +54,16 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config=new CorsConfiguration();
-        List<String> origins = List.of(allowedOrigins.split(",")).stream()
-                .map(String::trim)
-                .filter(origin -> !origin.isEmpty())
-                .toList();
+        java.util.LinkedHashSet<String> originSet = new java.util.LinkedHashSet<>();
+        for (String origin : allowedOrigins.split(",")) {
+            String trimmed = origin.trim();
+            if (!trimmed.isEmpty()) originSet.add(trimmed);
+        }
+        if (frontendUrl != null && !frontendUrl.isBlank()) {
+            originSet.add(frontendUrl.trim().replaceAll("/+$", ""));
+        }
+        originSet.add("https://smarthire-frontend-alpha.vercel.app");
+        List<String> origins = List.copyOf(originSet);
         if (origins.stream().anyMatch(origin -> origin.contains("*"))) {
             config.setAllowedOriginPatterns(origins);
         } else {

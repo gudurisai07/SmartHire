@@ -75,6 +75,13 @@ async function fetchWithNetworkRetry(path, options, token) {
   try {
     return await fetch(apiRequestUrl(path), request);
   } catch (error) {
+    if (error instanceof TypeError && isVercelApp && !usesSameOriginProxy(path)) {
+      try {
+        return await fetch(path, request);
+      } catch (proxyError) {
+        error = proxyError;
+      }
+    }
     const method = (options.method || 'GET').toUpperCase();
     if (error instanceof TypeError && (method === 'GET' || method === 'HEAD')) {
       await new Promise((resolve) => window.setTimeout(resolve, 1200));
